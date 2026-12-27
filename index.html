@@ -30,7 +30,12 @@
       <div class="players" id="players"></div>
       <div class="settings">
         <div><label for="difficulty">VANSKELIGHET</label><select id="difficulty"><option value="Blandet">Blandet</option><option value="Enkel">Enkel</option><option value="Vanskelig">Vanskelig</option></select></div>
-        <div><label for="category">KATEGORI</label><select id="category"><option>Alle</option><option>Mat</option><option>Norge</option><option>Sport</option><option>Dyr</option><option>Popkultur</option><option>Steder</option></select></div>
+        <div><label for="category">KATEGORI</label><select id="category"><option>Alle</option><option>Mat</option><option>Norge</option><option>Sport</option><option>Dyr</option><option>Popkultur</option><option>Kjente personer</option><option>Fiktive figurer</option><option>Steder</option><option>Musikk</option><option>Film og TV</option></select></div>
+      </div>
+      <div class="scoreboard">
+        <div class="score-head"><label>POENGTAVLE</label><button class="reset-score" id="resetScores">NULLSTILL</button></div>
+        <div id="scores" class="scores"></div>
+        <p class="score-rule">Riktig avsløring: Alle som ikke er imposter får +1. Hvis imposteren slipper unna, får imposteren +2.</p>
       </div>
       <label>HINT TIL IMPOSTEREN</label>
       <div class="toggle-row"><span class="muted">Gi tyven et lite hint</span><label class="switch"><input type="checkbox" id="hint" checked><span></span></label></div>
@@ -66,6 +71,7 @@
     <section id="result" class="panel hidden">
       <div class="hero compact"><div class="hero-icon">🚨</div><p class="eyebrow red">SAKEN ER OPPKLART</p><h2 id="resultTitle">Tyven er tatt!</h2><p class="muted" id="resultText"></p></div>
       <div class="secret-word"><span class="eyebrow">DET HEMMELIGE ORDET VAR</span><strong id="secretWord"></strong><span class="muted" id="secretCategory"></span></div>
+      <div class="scoreboard result-scores"><div class="score-head"><label>OPPDATERT POENGTAVLE</label></div><div id="resultScores" class="scores"></div></div>
       <button class="primary" id="again">NY RUNDE ↻</button>
     </section>
     <footer>IMPOSTER – NORSK <span>●</span> GRATIS Å SPILLE</footer>
