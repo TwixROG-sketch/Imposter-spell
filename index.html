@@ -29,6 +29,23 @@ hr{border:0;border-top:1px solid #444;margin:18px 0}footer{text-align:center;col
 <body>
 <header><h1>SPILLKVELD</h1><p>Fire spill. Én app. Masse kaos. 😈</p></header>
 <main>
+<section id="onlinePanel" class="panel">
+ <h2>🌐 Spill over flere mobiler</h2>
+ <p class="small">Opprett et rom eller bli med med romkode. Rommet viser hvem som er med i sanntid.</p>
+ <div id="fbStatus" class="small">Kobler til Firebase …</div>
+ <div id="onlineLogin">
+  <label>Navnet ditt</label><input id="onlineName" maxlength="20" placeholder="Skriv spillernavn">
+  <button onclick="onlineCreateRoom()">Opprett nytt rom (vert)</button>
+  <hr><label>Romkode</label><input id="onlineCode" maxlength="6" placeholder="F.eks. A7K9Q2" style="text-transform:uppercase">
+  <button class="secondary" onclick="onlineJoinRoom()">Bli med i rom</button>
+ </div>
+ <div id="onlineRoom" class="hidden">
+  <div class="stat center">Romkode: <strong class="red big" id="onlineRoomCode"></strong><br><span class="small" id="onlineRole"></span></div>
+  <h3>Spillere i rommet</h3><div id="onlinePlayers"></div>
+  <p class="small" id="onlineRoomNote">Del romkoden med resten av gjengen.</p>
+  <button class="secondary" onclick="onlineLeaveRoom()">Forlat rommet</button>
+ </div>
+</section>
 <section id="home">
  <div class="panel center"><h2>Velkommen til spillkvelden</h2><p class="small">Velg hvilket spill dere vil spille.</p></div>
  <button class="game-card" onclick="showGame('imposterSetup')"><strong>🕵️ IMPOSTER</strong><span>Finn spilleren som ikke kjenner ordet.</span></button>
@@ -66,6 +83,55 @@ hr{border:0;border-top:1px solid #444;margin:18px 0}footer{text-align:center;col
 <section id="guessResult" class="hidden"><div class="panel"><h2>🏆 Gjett – fasit</h2><div id="guessResultText"></div><button onclick="nextGuess()">Neste spørsmål</button><button class="secondary" onclick="goHome()">Avslutt til forsiden</button></div></section>
 </main><footer>SPILLKVELD • Laget for vennegjengen ❤️</footer>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script>
+// Firebase-konfigurasjon for SPILLKVELD
+const firebaseConfig = {
+ apiKey: "AIzaSyALOe2fLVJX_xB0oIRKKjE1jUEkC7j4tQg",
+ authDomain: "spell-kveld.firebaseapp.com",
+ databaseURL: "https://spell-kveld-default-rtdb.europe-west1.firebasedatabase.app",
+ projectId: "spell-kveld",
+ storageBucket: "spell-kveld.firebasestorage.app",
+ messagingSenderId: "926854128851",
+ appId: "1:926854128851:web:187d5c1377031c54636026",
+ measurementId: "G-KJT4LKY7DR"
+};
+firebase.initializeApp(firebaseConfig);
+const onlineAuth=firebase.auth(), onlineDb=firebase.database();
+let onlineUser=null, onlineRoomCode=null, onlineIsHost=false, onlinePlayersRef=null, onlineRoomRef=null;
+onlineAuth.signInAnonymously().then(c=>{onlineUser=c.user;document.getElementById('fbStatus').textContent='Tilkoblet Firebase ✓';}).catch(e=>{document.getElementById('fbStatus').textContent='Firebase-feil: '+e.message;});
+function onlineCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let out='';for(let i=0;i<6;i++)out+=chars[Math.floor(Math.random()*chars.length)];return out;}
+function onlineName(){return (document.getElementById('onlineName').value||'Spiller').trim().slice(0,20)||'Spiller';}
+async function onlineCreateRoom(){
+ if(!onlineUser)return alert('Venter på Firebase-innlogging. Prøv igjen om litt.');
+ const name=onlineName(); let code=onlineCode(), ref=onlineDb.ref('rooms/'+code);
+ try{let snap=await ref.once('value');while(snap.exists()){code=onlineCode();ref=onlineDb.ref('rooms/'+code);snap=await ref.once('value');}
+ await ref.set({hostUid:onlineUser.uid,createdAt:firebase.database.ServerValue.TIMESTAMP,players:{[onlineUser.uid]:{name,joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true}}});
+ onlineEnterRoom(code,true);
+ }catch(e){alert('Kunne ikke opprette rom: '+e.message+'\nKontroller Firebase-reglene.');}
+}
+async function onlineJoinRoom(){
+ if(!onlineUser)return alert('Venter på Firebase-innlogging. Prøv igjen om litt.');
+ const code=document.getElementById('onlineCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code))return alert('Skriv inn en romkode på 6 tegn.');
+ const ref=onlineDb.ref('rooms/'+code);
+ try{const snap=await ref.once('value');if(!snap.exists())return alert('Fant ikke rommet. Sjekk koden.');
+ await ref.child('players/'+onlineUser.uid).set({name:onlineName(),joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true});
+ onlineEnterRoom(code,snap.val().hostUid===onlineUser.uid);
+ }catch(e){alert('Kunne ikke bli med: '+e.message+'\nKontroller Firebase-reglene.');}
+}
+function onlineEnterRoom(code,isHost){
+ onlineRoomCode=code;onlineIsHost=isHost;onlineRoomRef=onlineDb.ref('rooms/'+code);onlinePlayersRef=onlineRoomRef.child('players');
+ document.getElementById('onlineLogin').classList.add('hidden');document.getElementById('onlineRoom').classList.remove('hidden');
+ document.getElementById('onlineRoomCode').textContent=code;document.getElementById('onlineRole').textContent=isHost?'Du er vert':'Du er spiller';
+ onlinePlayersRef.on('value',snap=>{const data=snap.val()||{};document.getElementById('onlinePlayers').innerHTML=Object.entries(data).map(([uid,p])=>`<div class="player-row"><span>${escapeHtml(p.name||'Spiller')} ${''}</span><span class="small">${uid===onlineUser.uid?'(deg)':''}</span></div>`).join('')||'<p class="small">Ingen spillere ennå.</p>';});
+ onlineRoomRef.child('hostUid').once('value').then(s=>{document.getElementById('onlineRole').textContent=s.val()===onlineUser.uid?'Du er vert':'Du er spiller';});
+ onlineRoomRef.child('players/'+onlineUser.uid+'/online').onDisconnect().set(false);
+ document.getElementById('onlineRoomNote').textContent=isHost?'Del koden. Vertsstyring og full synkronisering av spillrundene er ikke aktivert i denne første tilkoblingsversjonen.':'Du er koblet til rommet. Spillrundene kjøres foreløpig lokalt på vertens enhet.';
+}
+async function onlineLeaveRoom(){if(!onlineRoomCode)return;try{if(onlinePlayersRef)onlinePlayersRef.off();await onlineRoomRef.child('players/'+onlineUser.uid).remove();}catch(e){}onlineRoomCode=null;onlineRoomRef=null;onlinePlayersRef=null;document.getElementById('onlineRoom').classList.add('hidden');document.getElementById('onlineLogin').classList.remove('hidden');}
+</script>
 <script>
 const $=id=>document.getElementById(id);
 const screens=["home","imposterSetup","imposterReveal","imposterVote","imposterResult","kokSetup","kokWrite","kokVote","kokResult","aliasSetup","aliasGame","guessSetup","guessPlay","guessResult"];
