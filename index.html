@@ -70,7 +70,7 @@ hr{border:0;border-top:1px solid #444;margin:18px 0}footer{text-align:center;col
 const $=id=>document.getElementById(id);
 const screens=["home","imposterSetup","imposterReveal","imposterVote","imposterResult","kokSetup","kokWrite","kokVote","kokResult","aliasSetup","aliasGame","guessSetup","guessPlay","guessResult"];
 let players=[],kokPlayers=[],aliasPlayers=[],guessPlayers=[],roles=[],imposters=[],revealIndex=0,votes=[],voteIndex=0,currentWord=null;
-let kokIndex=0,kokAnswers=[],kokVotes=[],kokVoteIndex=0,aliasIndex=0,aliasSeconds=60,aliasInterval=null,aliasSeen=[];
+let kokIndex=0,kokAnswers=[],kokVotes=[],kokVoteIndex=0;
 let guessPool=[],guessCurrent=null,guessIndex=0,guessAnswers=[],guessPlayerIndex=0;
 function showGame(id){screens.forEach(s=>$(s).classList.add("hidden"));$(id).classList.remove("hidden");if(id==="home")renderScores();if(id==="imposterSetup")renderPlayers();if(id==="kokSetup")renderNamedPlayers("kok");if(id==="aliasSetup")renderNamedPlayers("alias");if(id==="guessSetup")renderNamedPlayers("guess")}
 function goHome(){if(aliasInterval)clearInterval(aliasInterval);aliasInterval=null;showGame("home")}
