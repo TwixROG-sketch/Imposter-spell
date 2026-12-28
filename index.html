@@ -53,6 +53,12 @@ hr{border:0;border-top:1px solid #444;margin:18px 0}footer{text-align:center;col
  <button class="game-card" onclick="showGame('aliasSetup')"><strong>🗣️ ALIAS – KAOSVERSJON</strong><span>Forklar ord med rare begrensninger.</span></button>
  <button class="game-card" onclick="showGame('guessSetup')"><strong>📏 GJETT</strong><span>Gjett lengde, vekt og høyde på merkelige ting.</span></button>
  <div class="panel"><h3>🏆 Poengtavle</h3><div id="homeScores"></div><button class="secondary" onclick="resetScores()">Nullstill poeng</button></div>
+ <div id="multiPanel" class="panel hidden"><h2>🎮 Felles spillrom</h2><div id="mpStatus" class="stat">Kobler til spillrommet …</div><div id="mpHostControls" class="hidden"><p class="small">Du er vert. Velg spill og styr rundene herfra.</p>
+  <label>Imposter-kategori</label><select id="mpCategory"><option>Alle</option><option>Mat</option><option>Norge</option><option>Sport</option><option>Dyr</option><option>Popkultur</option><option>Steder</option><option>Kjente personer</option><option>Film og TV</option></select>
+  <label>Antall impostere</label><select id="mpImposterCount"><option value="1">1 imposter</option><option value="2">2 impostere</option><option value="3">3 impostere</option></select>
+  <label>Kokkelimonke – vanskelighetsgrad</label><select id="mpKokDifficulty"><option>Vanskelig</option><option>Ekspert</option><option>Umulig</option></select>
+  <label>Gjett – kategori</label><select id="mpGuessCategory"><option value="Alle">Bland alt</option><option value="Lengde">Lengde</option><option value="Vekt">Vekt</option><option value="Høyde">Høyde</option></select>
+  <div class="mp-actions"><button onclick="mpStart('imposter')">🕵️ Imposter</button><button onclick="mpStart('kok')">🤥 Kokkelimonke</button><button onclick="mpStart('alias')">🗣️ Alias</button><button onclick="mpStart('guess')">📏 Gjett</button></div><button class="secondary" onclick="mpAdvance()">Neste steg / vis fasit</button><button class="secondary" onclick="mpEndGame()">Avslutt spillet</button><button class="secondary" onclick="resetScores()">Nullstill felles poeng</button></div><div id="mpPlayerArea"><p class="small">Når verten starter et spill, vises det automatisk her.</p></div><div id="mpScores"></div></div>
 </section>
 
 <section id="imposterSetup" class="hidden"><div class="panel"><h2>🕵️ Imposter</h2><p class="small">Legg inn spillerne i ønsket rekkefølge.</p>
@@ -107,7 +113,7 @@ function onlineName(){return (document.getElementById('onlineName').value||'Spil
 async function onlineCreateRoom(){
  if(!onlineUser)return alert('Venter på Firebase-innlogging. Prøv igjen om litt.');
  const name=onlineName(); let code=onlineCode(), ref=onlineDb.ref('rooms/'+code);
- try{let snap=await ref.once('value');while(snap.exists()){code=onlineCode();ref=onlineDb.ref('rooms/'+code);snap=await ref.once('value');}
+ try{let snap=await ref.child('hostUid').once('value');while(snap.exists()){code=onlineCode();ref=onlineDb.ref('rooms/'+code);snap=await ref.child('hostUid').once('value');}
  await ref.set({hostUid:onlineUser.uid,createdAt:firebase.database.ServerValue.TIMESTAMP,players:{[onlineUser.uid]:{name,joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true}}});
  onlineEnterRoom(code,true);
  }catch(e){alert('Kunne ikke opprette rom: '+e.message+'\nKontroller Firebase-reglene.');}
@@ -116,9 +122,9 @@ async function onlineJoinRoom(){
  if(!onlineUser)return alert('Venter på Firebase-innlogging. Prøv igjen om litt.');
  const code=document.getElementById('onlineCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code))return alert('Skriv inn en romkode på 6 tegn.');
  const ref=onlineDb.ref('rooms/'+code);
- try{const snap=await ref.once('value');if(!snap.exists())return alert('Fant ikke rommet. Sjekk koden.');
+ try{const hostSnap=await ref.child('hostUid').once('value');if(!hostSnap.exists())return alert('Fant ikke rommet. Sjekk koden.');
  await ref.child('players/'+onlineUser.uid).set({name:onlineName(),joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true});
- onlineEnterRoom(code,snap.val().hostUid===onlineUser.uid);
+ onlineEnterRoom(code,hostSnap.val()===onlineUser.uid);
  }catch(e){alert('Kunne ikke bli med: '+e.message+'\nKontroller Firebase-reglene.');}
 }
 function onlineEnterRoom(code,isHost){
@@ -128,9 +134,9 @@ function onlineEnterRoom(code,isHost){
  onlinePlayersRef.on('value',snap=>{const data=snap.val()||{};document.getElementById('onlinePlayers').innerHTML=Object.entries(data).map(([uid,p])=>`<div class="player-row"><span>${escapeHtml(p.name||'Spiller')} ${''}</span><span class="small">${uid===onlineUser.uid?'(deg)':''}</span></div>`).join('')||'<p class="small">Ingen spillere ennå.</p>';});
  onlineRoomRef.child('hostUid').once('value').then(s=>{document.getElementById('onlineRole').textContent=s.val()===onlineUser.uid?'Du er vert':'Du er spiller';});
  onlineRoomRef.child('players/'+onlineUser.uid+'/online').onDisconnect().set(false);
- document.getElementById('onlineRoomNote').textContent=isHost?'Del koden. Vertsstyring og full synkronisering av spillrundene er ikke aktivert i denne første tilkoblingsversjonen.':'Du er koblet til rommet. Spillrundene kjøres foreløpig lokalt på vertens enhet.';
+ document.getElementById('onlineRoomNote').textContent=isHost?'Del koden. Du styrer spillene fra felles spillrom.':'Du er koblet til. Spillene styres av verten.';document.body.classList.add('mp-connected');if(typeof mpInit==='function')mpInit();
 }
-async function onlineLeaveRoom(){if(!onlineRoomCode)return;try{if(onlinePlayersRef)onlinePlayersRef.off();await onlineRoomRef.child('players/'+onlineUser.uid).remove();}catch(e){}onlineRoomCode=null;onlineRoomRef=null;onlinePlayersRef=null;document.getElementById('onlineRoom').classList.add('hidden');document.getElementById('onlineLogin').classList.remove('hidden');}
+async function onlineLeaveRoom(){if(!onlineRoomCode)return;try{if(onlinePlayersRef)onlinePlayersRef.off();if(onlineRoomRef){onlineRoomRef.child('game').off();onlineRoomRef.child('scores').off();onlineRoomRef.child('submissions').off();await onlineRoomRef.child('players/'+onlineUser.uid).remove();}}catch(e){}onlineRoomCode=null;onlineRoomRef=null;onlinePlayersRef=null;document.body.classList.remove('mp-connected');document.getElementById('multiPanel').classList.add('hidden');document.getElementById('onlineRoom').classList.add('hidden');document.getElementById('onlineLogin').classList.remove('hidden');}
 </script>
 <script>
 const $=id=>document.getElementById(id);
@@ -301,4 +307,89 @@ function showGuessResult(){let target=guessCurrent[3],ranked=guessAnswers.map(a=
 function nextGuess(){guessIndex++;showGuessQuestion()}
 renderScores();
 </script>
+
+<style>
+body.mp-connected #home>.game-card{display:none}body.mp-connected #home>.panel:not(#multiPanel){display:none}#multiPanel{margin-top:14px}#multiPanel .mp-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}#multiPanel .mp-actions button{margin:0}#multiPanel .mp-choice{background:#383838;border:1px solid #555;text-align:left;margin:6px 0}#multiPanel .mp-muted{font-size:13px;color:#bbb}#multiPanel .mp-private{border:1px solid #8d3039;background:#302124;padding:14px;border-radius:12px;margin:12px 0}#multiPanel .mp-status{padding:10px;background:#333;border-radius:10px;margin:10px 0}
+</style>
+<script>
+/* Multiplayer engine: Firebase Realtime Database is the source of truth. */
+let mpGame=null, mpMyPrivate=null, mpMySubmission=null, mpPlayers={}, mpSubmissions={}, mpScoreData={}, mpBusy=false, mpAliasInterval=null;
+const mpRef=()=>onlineRoomRef;
+const mpEscape=s=>escapeHtml(String(s??''));
+function mpSetStatus(t){const e=$('mpStatus');if(e)e.textContent=t;}
+function mpIsHost(){return !!(onlineUser&&onlineRoomCode&&onlineIsHost);}
+function mpShowPanel(){if(onlineRoomCode){$('multiPanel').classList.remove('hidden');$('mpHostControls').classList.toggle('hidden',!mpIsHost());}}
+function mpScoreHtml(scores){let a=Object.entries(scores||{}).sort((x,y)=>y[1]-x[1]);return '<h3>🏆 Felles poengtavle</h3>'+(a.length?a.map(([n,v])=>`<div class="player-row"><span>${mpEscape(n)}</span><b class="score">${v} poeng</b></div>`).join(''):'<p class="small">Ingen poeng ennå.</p>');}
+function mpSetScores(scores){return mpRef().child('game/scores').set(scores||{});}
+function mpNames(){return Object.entries(mpPlayers).filter(([u,p])=>p&&p.online!==false).map(([uid,p])=>({uid,name:p.name||'Spiller'}));}
+function mpResetSubmissions(){return mpRef().child('submissions').remove();}
+function mpSetPrivate(data){return mpRef().child('private/'+onlineUser.uid).set(data);}
+function mpSetState(data){return mpRef().child('game').set({...data,updatedAt:firebase.database.ServerValue.TIMESTAMP});}
+async function mpStart(kind){
+ if(!mpIsHost()||mpBusy)return;const ps=mpNames();if(ps.length<(kind==='imposter'||kind==='kok'?3:2))return alert('For få spillere til dette spillet.');mpBusy=true;
+ try{await mpResetSubmissions();await mpRef().child('private').remove();let scores={...(await mpRef().child('scores').once('value')).val()||{}};ps.forEach(p=>{if(scores[p.name]==null)scores[p.name]=0;});await mpRef().child('scores').set(scores);
+ let base={game:kind,players:ps,phase:'play',scores,round:(mpGame?.round||0)+1,hostUid:onlineUser.uid};
+ if(kind==='imposter'){
+  let cat=$('mpCategory')?.value||'Alle',pool=cat==='Alle'?words:words.filter(w=>w[0]===cat);if(!pool.length)pool=words;let w=pool[randomInt(pool.length)],count=Math.min(+$('imposterCount')?.value||1,ps.length-1),bad=shuffle(ps).slice(0,count).map(x=>x.uid);
+  await Promise.all(ps.map(p=>mpRef().child('private/'+p.uid).set({role:bad.includes(p.uid)?'imposter':'regular',word:w[1],category:w[0]})));await mpRef().child('private/'+onlineUser.uid).update({imposters:bad});
+  await mpSetState({...base,phase:'imposter_reveal',category:w[0],revealedCount:0});
+ } else if(kind==='kok'){
+  let level=$('mpKokDifficulty')?.value||'Vanskelig',pool=kokWords.filter(x=>x[2]===level);if(!pool.length)pool=kokWords;let w=pool[randomInt(pool.length)];
+  await mpSetState({...base,phase:'kok_write',question:w[0],difficulty:w[2]});await mpRef().child('private/'+onlineUser.uid).set({answer:w[1],isHostAnswer:true});
+ } else if(kind==='alias'){
+  let word=aliasWords[randomInt(aliasWords.length)],rule=aliasRules[randomInt(aliasRules.length)];await mpRef().child('private/'+ps[0].uid).set({aliasWord:word});await mpSetState({...base,phase:'alias',turnIndex:0,rule,explainer:ps[0].uid,seconds:60});
+ } else if(kind==='guess'){
+  let cat=$('mpGuessCategory')?.value||'Alle',pool=shuffle(guessQuestions.filter(q=>cat==='Alle'||q[0]===cat));let q=pool[0];await mpSetState({...base,phase:'guess_submit',question:q[1],unit:q[2],category:q[0],questionCount:pool.length,questionIndex:0});await mpRef().child('private/'+onlineUser.uid).set({target:q[3],pool});
+ }
+ mpSetStatus('Spillet er startet. Alle mobiler er synkronisert.');
+ }catch(e){alert('Kunne ikke starte spillet: '+e.message);}finally{mpBusy=false;}
+}
+function mpRender(){
+ if(!onlineRoomCode)return;mpShowPanel();$('mpScores').innerHTML=mpScoreHtml(mpScoreData);const area=$('mpPlayerArea');if(!mpGame){area.innerHTML='<p class="small">Verten har ikke startet et spill ennå. Vent her – spillet åpnes automatisk.</p>';return;}const phase=mpGame.phase,game=mpGame.game,host=mpIsHost();let html=`<div class="stat"><b>${({imposter:'🕵️ Imposter',kok:'🤥 Kokkelimonke',alias:'🗣️ Alias',guess:'📏 Gjett'})[game]||'Spill'}</b><br><span class="small">${mpEscape(phase.replaceAll('_',' '))} · Runde ${mpGame.round||1}</span></div>`;
+ if(game==='imposter'){
+  if(phase==='imposter_reveal')html+=`<div class="mp-private"><h3>🔒 Din hemmelige rolle</h3><p>Trykk for å vise rollen. Ikke vis skjermen til andre.</p><button onclick="mpRevealRole()">Vis min rolle</button><div id="mpRoleText"></div></div><p class="mp-muted">Verten starter avstemningen når alle har sett rollen.</p>`;
+  if(phase==='imposter_vote')html+=`<h3>Hvem tror du er imposteren?</h3>`+mpGame.players.filter(p=>p.uid!==onlineUser.uid).map(p=>`<button class="mp-choice" onclick="mpSubmit({vote:'${p.uid}'})">${mpEscape(p.name)}</button>`).join('')+`<p class="mp-muted">Stemmen er privat.</p>`;
+  if(phase==='imposter_result')html+=`<h3>Resultat</h3><p>${mpEscape(mpGame.result||'Avstemningen er ferdig.')}</p>`;
+ }
+ if(game==='kok'){
+  if(phase==='kok_write')html+=`<h3>Finn på en falsk forklaring</h3><p class="big red">${mpEscape(mpGame.question)}</p><textarea id="mpAnswer" placeholder="Skriv din bløff …"></textarea><button onclick="mpSubmit({answer:document.getElementById('mpAnswer').value.trim()})">Send forklaring</button>`;
+  if(phase==='kok_vote')html+=`<h3>Hvilken forklaring er riktig?</h3>`+(mpGame.options||[]).map((o,i)=>`<button class="mp-choice" onclick="mpSubmit({vote:${i}})">${String.fromCharCode(65+i)}. ${mpEscape(o.text)}</button>`).join('');
+  if(phase==='kok_result')html+=`<h3>Fasit</h3><p><b>${mpEscape(mpGame.question)}</b>: ${mpEscape(mpGame.answer||'')}</p>`+(mpGame.result||[]).map(x=>`<div class="player-row">${mpEscape(x)}</div>`).join('');
+ }
+ if(game==='alias'){
+  let expl=mpGame.players.find(p=>p.uid===mpGame.explainer);html+=`<h3>Forklarer: ${mpEscape(expl?.name||'')}</h3><div class="mp-private">${mpGame.explainer===onlineUser.uid?'<button onclick="mpRevealAliasWord()">Vis mitt ord</button><div id="mpAliasWord" class="big red"></div>':'<p>🔒 Bare forklareren ser ordet på sin mobil.</p>'}</div><div class="notice">${mpEscape(mpGame.rule)}</div><div class="big">${mpGame.seconds??60}</div>`;
+  if(host)html+=`<div class="mp-actions"><button class="green" onclick="mpAliasCorrect()">Riktig! +1</button><button onclick="mpAliasNext()">Neste ord</button><button class="secondary" onclick="mpAliasStartTimer()">Start 60 sekunder</button></div><button class="secondary" onclick="mpAliasNextTurn()">Avslutt tur</button>`;
+  else html+=`<p class="mp-muted">Følg med på vertens skjerm og hjelp forklareren.</p>`;
+ }
+ if(phase==='game_over')html+='<h3>Spillet er ferdig!</h3><p>Alle spørsmålene er brukt.</p>';
+ if(game==='guess'){
+  if(phase==='guess_submit')html+=`<h3>${mpEscape(mpGame.question)}</h3><div class="stat">Svar i ${mpEscape(mpGame.unit)}</div><input id="mpGuess" type="number" step="any" placeholder="Ditt estimat"><button onclick="mpSubmit({guess:Number(document.getElementById('mpGuess').value)})">Lås svaret</button><p class="mp-muted">Svaret er privat til fasiten vises.</p>`;
+  if(phase==='guess_result')html+=`<h3>Fasit: ${mpEscape(mpGame.target)} ${mpEscape(mpGame.unit)}</h3>`+(mpGame.result||[]).map(x=>`<div class="player-row">${mpEscape(x)}</div>`).join('')+`<p class="small">${mpEscape(mpGame.question)}</p>`;
+ }
+ if(host){if(phase==='imposter_reveal')html+='<p class="mp-muted">Bruk «Neste steg / vis fasit» for å åpne avstemningen.</p>';if(phase==='kok_write')html+='<p class="mp-muted">Når alle har sendt forklaring, trykk «Neste steg».</p>';if(phase==='kok_vote')html+='<p class="mp-muted">Når alle har stemt, trykk «Neste steg / vis fasit».</p>';if(phase==='guess_submit')html+='<p class="mp-muted">Når alle har låst estimatet, trykk «Neste steg / vis fasit».</p>';if(phase==='guess_result')html+='<p class="mp-muted">Trykk «Neste steg / vis fasit» for neste spørsmål.</p>'; }
+ area.innerHTML=html;
+}
+async function mpSubmit(data){if(!onlineRoomCode||!mpGame)return;try{await mpRef().child('submissions/'+onlineUser.uid).set({...data,uid:onlineUser.uid,name:mpPlayers[onlineUser.uid]?.name||'Spiller',submittedAt:firebase.database.ServerValue.TIMESTAMP});$('mpStatus').textContent='Svaret ditt er registrert ✓';mpRender();}catch(e){alert('Kunne ikke sende inn: '+e.message);}}
+async function mpRevealAliasWord(){let p=await mpRef().child('private/'+onlineUser.uid).once('value'),v=p.val();$('mpAliasWord').textContent=v?.aliasWord||'Fant ikke ordet.';}
+async function mpRevealRole(){let p=await mpRef().child('private/'+onlineUser.uid).once('value'),v=p.val();$('mpRoleText').innerHTML=v?`<div class="big red">${v.role==='imposter'?'🕵️ DU ER IMPOSTER!':'🔐 '+mpEscape(v.word)}</div><p>${v.role==='imposter'?'Hint: '+mpEscape(v.category):'Ikke avslør ordet direkte.'}</p>`:'Fant ikke rollen.';}
+async function mpAdvance(){if(!mpIsHost()||!mpGame)return;try{
+ let subs=(await mpRef().child('submissions').once('value')).val()||{},ps=mpGame.players||[],scores={...mpScoreData};
+ if(['imposter_vote','kok_write','kok_vote','guess_submit'].includes(mpGame.phase)&&Object.keys(subs).length<ps.length)return alert(`Bare ${Object.keys(subs).length} av ${ps.length} spillere har sendt inn. Vent til alle er ferdige.`);
+ if(mpGame.phase==='imposter_reveal'){await mpResetSubmissions();await mpSetState({...mpGame,phase:'imposter_vote'});}
+ else if(mpGame.phase==='imposter_vote'){let votes=Object.values(subs),tally={};votes.forEach(v=>{if(v.vote)tally[v.vote]=(tally[v.vote]||0)+1});let target=Object.entries(tally).sort((a,b)=>b[1]-a[1])[0]?.[0],hostPrivate=(await mpRef().child('private/'+onlineUser.uid).once('value')).val()||{},bad=hostPrivate.imposters||[];let caught=!!target&&bad.includes(target);if(caught)ps.forEach(p=>{if(!bad.includes(p.uid))scores[p.name]=(scores[p.name]||0)+2});else bad.forEach(uid=>{let p=ps.find(x=>x.uid===uid);if(p)scores[p.name]=(scores[p.name]||0)+2});let names=ps.filter(p=>bad.includes(p.uid)).map(p=>p.name).join(', ');await mpRef().child('scores').set(scores);await mpSetState({...mpGame,phase:'imposter_result',scores,result:`${caught?'Imposteren ble avslørt!':'Imposteren slapp unna.'} Imposter(e): ${names}. ${caught?'De vanlige spillerne får 2 poeng hver.':'Imposter(e) får 2 poeng.'}`});}
+ else if(mpGame.phase==='kok_write'){let options=Object.entries(subs).map(([uid,v])=>({uid,name:v.name,text:v.answer})).filter(x=>x.text);let real=(await mpRef().child('private/'+onlineUser.uid).once('value')).val()?.answer;if(!real)return alert('Finner ikke fasiten.');options.push({uid:'real',name:'FASIT',text:real});options=shuffle(options);await mpResetSubmissions();await mpSetState({...mpGame,phase:'kok_vote',options});}
+ else if(mpGame.phase==='kok_vote'){let votes=Object.values(subs),opts=mpGame.options||[],rows=[],fooled={};votes.forEach(v=>{let opt=opts[v.vote];if(!opt)return;if(opt.uid==='real')scores[v.name]=(scores[v.name]||0)+2;else if(opt.uid!==v.uid){fooled[opt.name]=(fooled[opt.name]||0)+1;}});Object.entries(fooled).forEach(([n,c])=>scores[n]=(scores[n]||0)+c);opts.forEach((o,i)=>rows.push(`${String.fromCharCode(65+i)}. ${o.name}: ${o.text}`));await mpRef().child('scores').set(scores);await mpSetState({...mpGame,phase:'kok_result',answer:opts.find(o=>o.uid==='real')?.text,result:rows,scores});}
+ else if(mpGame.phase==='guess_result'){let hp=(await mpRef().child('private/'+onlineUser.uid).once('value')).val()||{},pool=hp.pool||[],idx=(mpGame.questionIndex||0)+1;if(idx>=pool.length){await mpSetState({...mpGame,phase:'game_over'});}else{let q=pool[idx];await mpResetSubmissions();await mpRef().child('private/'+onlineUser.uid).update({target:q[3]});await mpSetState({...mpGame,phase:'guess_submit',question:q[1],unit:q[2],category:q[0],questionIndex:idx,target:null,result:null});}}
+ else if(mpGame.phase==='guess_submit'){let target=(await mpRef().child('private/'+onlineUser.uid).once('value')).val()?.target;if(target==null)return alert('Finner ikke fasiten.');let answers=Object.entries(subs).filter(([u,v])=>typeof v.guess==='number').map(([uid,v])=>({...v,uid,diff:Math.abs(v.guess-target)})).sort((a,b)=>a.diff-b.diff);if(answers.length){let d=answers[0].diff;answers.filter(a=>a.diff===d).forEach(a=>scores[a.name]=(scores[a.name]||0)+2);let rem=answers.filter(a=>a.diff!==d);if(rem.length){let d2=rem[0].diff;rem.filter(a=>a.diff===d2).forEach(a=>scores[a.name]=(scores[a.name]||0)+1);}}let result=answers.map(a=>`${a.name}: ${a.guess} ${mpGame.unit} (avvik ${a.diff})`);await mpRef().child('scores').set(scores);await mpSetState({...mpGame,phase:'guess_result',target,scores,result});}
+ else alert('Ingen videre handling for denne fasen.');
+ }catch(e){alert('Kunne ikke gå videre: '+e.message);}}
+async function mpEndGame(){if(mpAliasInterval){clearInterval(mpAliasInterval);mpAliasInterval=null;}if(!mpIsHost())return;if(!confirm('Avslutte spillet og gå tilbake til lobbyen?'))return;await mpRef().child('game').remove();await mpRef().child('private').remove();await mpResetSubmissions();mpRender();}
+async function mpAliasCorrect(){if(!mpIsHost())return;let scores={...mpScoreData},p=mpGame.players.find(x=>x.uid===mpGame.explainer);if(p)scores[p.name]=(scores[p.name]||0)+1;await mpRef().child('scores').set(scores);await mpSetState({...mpGame,scores});await mpAliasNext();}
+async function mpAliasNext(){if(!mpIsHost())return;if(mpAliasInterval){clearInterval(mpAliasInterval);mpAliasInterval=null;}let word=aliasWords[randomInt(aliasWords.length)];await mpRef().child('private/'+mpGame.explainer).update({aliasWord:word});await mpSetState({...mpGame,rule:aliasRules[randomInt(aliasRules.length)],seconds:60});}
+function mpAliasStartTimer(){if(!mpIsHost())return;if(mpAliasInterval)clearInterval(mpAliasInterval);let seconds=60;mpRef().child('game/seconds').set(seconds);mpAliasInterval=setInterval(()=>{seconds--;mpRef().child('game/seconds').set(seconds);if(seconds<=0){clearInterval(mpAliasInterval);mpAliasInterval=null;}},1000);}
+async function mpAliasNextTurn(){if(!mpIsHost())return;if(mpAliasInterval){clearInterval(mpAliasInterval);mpAliasInterval=null;}let i=((mpGame.turnIndex||0)+1)%mpGame.players.length,p=mpGame.players[i],word=aliasWords[randomInt(aliasWords.length)];await mpRef().child('private/'+p.uid).update({aliasWord:word});await mpSetState({...mpGame,turnIndex:i,explainer:p.uid,rule:aliasRules[randomInt(aliasRules.length)],seconds:60});}
+function resetScores(){if(onlineRoomCode){if(!mpIsHost())return alert('Bare verten kan nullstille poeng.');if(confirm('Nullstille den felles poengtavlen?'))mpRef().child('scores').set({});return;}if(confirm('Vil dere nullstille alle poeng?')){localStorage.removeItem('spillScores');renderScores();}}
+function mpInit(){if(!onlineRoomCode||!onlineRoomRef)return;mpShowPanel();onlineRoomRef.child('players').on('value',s=>{mpPlayers=s.val()||{};mpRender();});onlineRoomRef.child('game').on('value',s=>{mpGame=s.val();mpRender();});onlineRoomRef.child('scores').on('value',s=>{mpScoreData=s.val()||{};mpRender();});onlineRoomRef.child('submissions').on('value',s=>{mpSubmissions=s.val()||{};let n=Object.keys(mpSubmissions).length,total=mpGame?.players?.length||0;if(mpGame&&mpIsHost())mpSetStatus(`${n} av ${total} spillere har sendt inn i denne fasen.`);});mpSetStatus(mpIsHost()?'Du styrer spillkvelden. Velg et spill.':'Tilkoblet. Venter på at verten velger spill.');}
+</script>
+
 </body></html>
