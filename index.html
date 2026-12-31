@@ -315,6 +315,450 @@ function showGuessResult(){let target=guessCurrent[3],ranked=guessAnswers.map(a=
  awards.forEach(a=>{addScore(a.name,a.points);if(a.points>0)partyAward(a.name,"guess")});let fmt=n=>Number(n).toLocaleString("nb-NO",{maximumFractionDigits:2});$("guessResultText").innerHTML=`<div class="notice"><strong>Fasit: ${fmt(target)} ${guessCurrent[2]}</strong><br>${escapeHtml(guessCurrent[1])}</div><h3>Resultater – nærmest først</h3>`+ranked.map(a=>{let award=awards.find(x=>x.name===a.name);return `<div class="player-row"><span>${escapeHtml(a.name)}<br><span class="small">Gjettet ${fmt(a.value)} · avvik ${fmt(a.diff)} ${guessCurrent[2]}</span></span><strong class="score">${award?"+"+award.points+" poeng":"0 poeng"}</strong></div>`}).join("")+`<p class="small">2 poeng til nærmest og 1 poeng til nest nærmest. Ved lik avstand får alle på samme plass de samme poengene. Alle andre får 0.</p>`;showGame("guessResult")}
 function nextGuess(){guessIndex++;showGuessQuestion()}
 
+
+<script>
+
+/* SPILLKVELD – 100 STANDARDLÅTER TIL MUSIKKQUIZ */
+
+const DEFAULT_MUSIC_SONGS = [
+
+["Queen","Bohemian Rhapsody",1975],
+
+["ABBA","Dancing Queen",1976],
+
+["Bee Gees","Stayin' Alive",1977],
+
+["Gloria Gaynor","I Will Survive",1978],
+
+["Earth, Wind & Fire","September",1978],
+
+["John Lennon","Imagine",1971],
+
+["Elton John","Rocket Man",1972],
+
+["Stevie Wonder","Superstition",1972],
+
+["Village People","YMCA",1978],
+
+["The Beatles","Hey Jude",1968],
+
+["Fleetwood Mac","Go Your Own Way",1977],
+
+["Boney M.","Rasputin",1978],
+
+["Dolly Parton","Jolene",1973],
+
+["Pink Floyd","Another Brick in the Wall, Pt. 2",1979],
+
+["The Jackson 5","I Want You Back",1969],
+
+["a-ha","Take On Me",1985],
+
+["Michael Jackson","Billie Jean",1982],
+
+["Bon Jovi","Livin' on a Prayer",1986],
+
+["Toto","Africa",1982],
+
+["Journey","Don't Stop Believin'",1981],
+
+["Madonna","Like a Prayer",1989],
+
+["Whitney Houston","I Wanna Dance with Somebody",1987],
+
+["Rick Astley","Never Gonna Give You Up",1987],
+
+["Europe","The Final Countdown",1986],
+
+["Cyndi Lauper","Girls Just Want to Have Fun",1983],
+
+["Bryan Adams","Summer of '69",1984],
+
+["Survivor","Eye of the Tiger",1982],
+
+["Tina Turner","The Best",1989],
+
+["Prince","Purple Rain",1984],
+
+["Roxette","The Look",1988],
+
+["Backstreet Boys","I Want It That Way",1999],
+
+["Britney Spears","...Baby One More Time",1998],
+
+["Spice Girls","Wannabe",1996],
+
+["Nirvana","Smells Like Teen Spirit",1991],
+
+["Oasis","Wonderwall",1995],
+
+["2 Unlimited","No Limit",1993],
+
+["Haddaway","What Is Love",1993],
+
+["Dr. Alban","It's My Life",1992],
+
+["Cher","Believe",1998],
+
+["Vengaboys","Boom, Boom, Boom, Boom!!",1998],
+
+["Ricky Martin","Livin' la Vida Loca",1999],
+
+["Lou Bega","Mambo No. 5",1999],
+
+["Aqua","Barbie Girl",1997],
+
+["Robbie Williams","Angels",1997],
+
+["Los del Río","Macarena",1993],
+
+["Beyoncé","Crazy in Love",2003],
+
+["OutKast","Hey Ya!",2003],
+
+["Shakira","Hips Don't Lie",2006],
+
+["Rihanna","Don't Stop the Music",2007],
+
+["Lady Gaga","Poker Face",2008],
+
+["The Killers","Mr. Brightside",2003],
+
+["Gnarls Barkley","Crazy",2006],
+
+["Eminem","Without Me",2002],
+
+["50 Cent","In Da Club",2003],
+
+["Akon","Smack That",2006],
+
+["Timbaland","The Way I Are",2007],
+
+["Basshunter","Boten Anna",2006],
+
+["Cascada","Everytime We Touch",2005],
+
+["Kings of Leon","Sex on Fire",2008],
+
+["The Black Eyed Peas","I Gotta Feeling",2009],
+
+["Avicii","Wake Me Up",2013],
+
+["Mark Ronson","Uptown Funk",2014],
+
+["Pharrell Williams","Happy",2013],
+
+["Daft Punk","Get Lucky",2013],
+
+["Luis Fonsi","Despacito",2017],
+
+["Ed Sheeran","Shape of You",2017],
+
+["Adele","Rolling in the Deep",2010],
+
+["The Weeknd","Can't Feel My Face",2015],
+
+["Justin Bieber","Sorry",2015],
+
+["Major Lazer","Lean On",2015],
+
+["Calvin Harris","Summer",2014],
+
+["Sia","Chandelier",2014],
+
+["Kygo","Firestone",2014],
+
+["Robin Schulz","Sugar",2015],
+
+["Portugal. The Man","Feel It Still",2017],
+
+["The Weeknd","Blinding Lights",2019],
+
+["Dua Lipa","Levitating",2020],
+
+["Harry Styles","As It Was",2022],
+
+["Miley Cyrus","Flowers",2023],
+
+["Sabrina Carpenter","Espresso",2024],
+
+["ROSÉ","APT.",2024],
+
+["Shaboozey","A Bar Song (Tipsy)",2024],
+
+["Benson Boone","Beautiful Things",2024],
+
+["Billie Eilish","Birds of a Feather",2024],
+
+["Teddy Swims","Lose Control",2023],
+
+["Postgirobygget","En solskinnsdag",1996],
+
+["D.D.E.","E6",1996],
+
+["Trang Fødsel","Kursiv",1997],
+
+["deLillos","Neste sommer",1993],
+
+["Jahn Teigen","Optimist",1989],
+
+["Morten Abel","Lydia",1997],
+
+["Ravi","E-ore",2005],
+
+["Erik og Kriss","Dra tilbake",2008],
+
+["Karpe","Lett å være rebell i kjellerleiligheten din",2015],
+
+["Alan Walker","Faded",2015],
+
+["Broiler","Wild Eyes",2014],
+
+["Freddy Kalas","Pinne for landet",2016],
+
+["TIX","Fallen Angel",2021],
+
+["Marcus & Martinus","Elektrisk",2015],
+
+["Kaizers Orchestra","Hjerteknuser",2010]
+
+];
+
+/* Søk opp låtene hos Spotify */
+
+let musicImportRunning = false;
+
+async function spotifySearchTrack(artist,title,year) {
+
+  const token = await spotifyGetToken();
+
+  const url = new URL("https://api.spotify.com/v1/search");
+
+  url.searchParams.set("q",`track:"${title}" artist:"${artist}"`);
+
+  url.searchParams.set("type","track");
+
+  url.searchParams.set("limit","5");
+
+  const response = await fetch(url,{
+
+    headers:{Authorization:"Bearer "+token}
+
+  });
+
+  if(response.status===429) {
+
+    await new Promise(resolve=>setTimeout(resolve,4000));
+
+    return spotifySearchTrack(artist,title,year);
+
+  }
+
+  if(!response.ok) throw Error("Spotify-søk feilet.");
+
+  const data = await response.json();
+
+  const tracks = data.tracks?.items || [];
+
+  if(!tracks.length) return null;
+
+  const norm = s => String(s||"").toLowerCase()
+
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+
+    .replace(/[^\p{L}\p{N}]/gu,"");
+
+  const track = tracks.find(t =>
+
+    norm(t.name)===norm(title) &&
+
+    t.artists.some(a=>norm(a.name)===norm(artist))
+
+  ) || tracks.find(t =>
+
+    t.artists.some(a=>norm(a.name)===norm(artist))
+
+  ) || tracks[0];
+
+  return {
+
+    uri:track.uri,
+
+    artist:track.artists.map(a=>a.name).join(", "),
+
+    title:track.name,
+
+    year:year
+
+  };
+
+}
+
+async function importDefaultMusicSongs() {
+
+  if(musicImportRunning) return;
+
+  if(!spotifyToken && !sessionStorage.getItem("spotifyAccessToken")) {
+
+    alert("Koble til Spotify Premium først.");
+
+    return;
+
+  }
+
+  musicImportRunning=true;
+
+  try {
+
+    const existing=JSON.parse(
+
+      localStorage.getItem("spillMusicTracks")||"[]"
+
+    );
+
+    const map=new Map(existing.map(t=>[
+
+      normMusic(t.artist)+"|"+normMusic(t.title),t
+
+    ]));
+
+    let found=0,failed=0;
+
+    for(let i=0;i<DEFAULT_MUSIC_SONGS.length;i++) {
+
+      const [artist,title,year]=DEFAULT_MUSIC_SONGS[i];
+
+      const key=normMusic(artist)+"|"+normMusic(title);
+
+      if(!map.has(key)) {
+
+        try {
+
+          const track=await spotifySearchTrack(artist,title,year);
+
+          if(track) {
+
+            map.set(key,track);
+
+            found++;
+
+          } else {
+
+            failed++;
+
+          }
+
+        } catch(e) {
+
+          failed++;
+
+        }
+
+      }
+
+      if((i+1)%5===0 || i===DEFAULT_MUSIC_SONGS.length-1) {
+
+        const tracks=[...map.values()];
+
+        localStorage.setItem("spillMusicTracks",JSON.stringify(tracks));
+
+        musicImportStatus(
+
+          `Importerer låter ${i+1}/100 · ${found} nye funnet`
+
+        );
+
+      }
+
+      await new Promise(resolve=>setTimeout(resolve,150));
+
+    }
+
+    musicTracks=[...map.values()];
+
+    localStorage.setItem("spillMusicTracks",JSON.stringify(musicTracks));
+
+    if($("musicTrackInput")) {
+
+      $("musicTrackInput").value=musicTracks.map(t=>
+
+        `${t.uri} | ${t.artist} | ${t.title} | ${t.year}`
+
+      ).join("\n");
+
+    }
+
+    renderMusicTrackList();
+
+    musicImportStatus(
+
+      `Ferdig! ${musicTracks.length} låter lagret. ${failed} ikke funnet.`
+
+    );
+
+    alert(
+
+      `Musikkbibliotek oppdatert!\n${found} nye låter funnet.\n${failed} ikke funnet.\nTotalt ${musicTracks.length} låter.`
+
+    );
+
+  } catch(e) {
+
+    alert("Importfeil: "+e.message);
+
+  } finally {
+
+    musicImportRunning=false;
+
+  }
+
+}
+
+function musicImportStatus(message) {
+
+  const status=$("spotifyStatus");
+
+  if(status) status.textContent=message;
+
+}
+
+/* Legg importknappen inn i musikkoppsettet */
+
+function addMusicImportButton() {
+
+  if(!$("musicTrackList") || $("importDefaultMusicButton")) return;
+
+  const button=document.createElement("button");
+
+  button.id="importDefaultMusicButton";
+
+  button.className="green";
+
+  button.textContent="🎵 Hent 100 standardlåter fra Spotify";
+
+  button.onclick=importDefaultMusicSongs;
+
+  $("musicTrackList").parentNode.insertBefore(
+
+    button,$("musicTrackList")
+
+  );
+
+}
+
+const oldRenderMusicSetup=renderMusicSetup;
+
+renderMusicSetup=function() {
+
+  oldRenderMusicSetup();
+
+  addMusicImportButton();
+
+};
+
+window.addEventListener("load",addMusicImportButton);
+
+</script>
 /* PARTY-MODUS */
 let partyEnabled=localStorage.getItem("spillPartyEnabled")==="true";
 let partySlurks=(()=>{try{return JSON.parse(localStorage.getItem("spillPartySlurks")||"{}")}catch(e){return {}}})();
