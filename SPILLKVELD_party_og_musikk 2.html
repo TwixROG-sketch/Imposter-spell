@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#151515">
+<title>Spillkveld</title>
+<style>
+:root{--red:#ff365d;--dark:#100d18;--panel:#211a2b;--muted:#b9afc5;--green:#238653;--purple:#8b5cf6}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#28142f 0%,var(--dark) 58%);color:#fff;font-family:system-ui,Arial,sans-serif;min-height:100vh}body.party-on{background:radial-gradient(ellipse at 10% 0%,#6b174b 0%,transparent 38%),radial-gradient(ellipse at 100% 10%,#352078 0%,transparent 38%),#100d18}body.party-on header h1{background:linear-gradient(90deg,#ff365d,#ff9f43,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}body.party-on .panel{border-color:#6a3b70;box-shadow:0 8px 28px #0005}body.party-on .game-card{border-color:#70416f;background:linear-gradient(135deg,#2b1b38,#211a2b)}
+header{text-align:center;padding:22px 15px 12px}header h1{color:var(--red);font-size:35px;margin:0;letter-spacing:2px}header p{color:var(--muted);margin:5px}
+main{max-width:560px;margin:auto;padding:12px 16px 40px}.panel{background:var(--panel);border:1px solid #393939;border-radius:17px;padding:18px;margin-bottom:15px}
+h2{margin-top:0}h3{margin-bottom:8px}button,input,textarea,select{font:inherit;border-radius:10px}
+button{background:var(--red);color:white;border:0;padding:13px 16px;font-weight:700;cursor:pointer;width:100%;margin-top:9px}
+button.secondary{background:#444}button.green{background:var(--green)}button:disabled{opacity:.45}
+input,textarea,select{width:100%;padding:13px;margin:6px 0;color:white;background:#353535;border:1px solid #555}
+textarea{min-height:95px;resize:vertical}label{display:block;margin:10px 0 5px;color:#ddd}
+.small{color:var(--muted);font-size:13px}.game-card{display:block;text-align:left;background:#262626;border:1px solid #444;padding:18px;margin:12px 0;border-radius:15px}
+.game-card strong{font-size:19px;display:block}.game-card span{color:#bbb;font-size:13px}
+.big{font-size:27px;font-weight:800;text-align:center}.center{text-align:center}.red{color:var(--red)}.hidden{display:none!important}
+.player-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #444}.score{color:#ffd166;font-weight:800}
+.vote-option{display:block;background:#383838;border:1px solid #555;text-align:left;margin:8px 0}
+.notice{background:#392326;border:1px solid #71363d;border-radius:12px;padding:12px;color:#ffdadd;margin:12px 0}
+hr{border:0;border-top:1px solid #444;margin:18px 0}footer{text-align:center;color:#777;font-size:12px;padding:20px}
+.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.row button{width:110px;flex-shrink:0;margin:6px 0}
+.stat{background:#333;padding:10px;border-radius:10px;margin:8px 0}.answer-card{background:#333;border:1px solid #555;padding:12px;border-radius:10px;margin:8px 0;text-align:left}
+
+.party-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.party-grid label{font-size:12px}.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.toggle{width:58px;height:32px;border-radius:30px;background:#555;border:0;padding:3px;margin:0;flex-shrink:0}.toggle:after{content:"";display:block;width:26px;height:26px;border-radius:50%;background:white;transition:transform .18s}.toggle.active{background:#8b5cf6}.toggle.active:after{transform:translateX(26px)}.music-art{background:linear-gradient(135deg,#28123e,#7c235c 55%,#ed4967);border-radius:16px;padding:22px;text-align:center;margin:12px 0}.music-disc{font-size:54px;filter:drop-shadow(0 5px 12px #0008)}.music-track-row{background:#30253b;border:1px solid #574361;border-radius:10px;padding:10px;margin:7px 0}.party-slurks{color:#ffb4d1;font-weight:800}body.party-on button:not(.secondary){background:linear-gradient(110deg,#e93468,#8b5cf6)}
+</style>
+</head>
+<body>
+<header><h1>SPILLKVELD</h1><p>Fem spill. Én app. Maks kaos. 🎉</p></header>
+<main>
+<section id="onlinePanel" class="panel">
+ <h2>🌐 Spill over flere mobiler</h2>
+ <p class="small">Opprett et rom eller bli med med romkode. Rommet viser hvem som er med i sanntid.</p>
+ <div id="fbStatus" class="small">Kobler til Firebase …</div>
+ <div id="onlineLogin">
+  <label>Navnet ditt</label><input id="onlineName" maxlength="20" placeholder="Skriv spillernavn">
+  <button onclick="onlineCreateRoom()">Opprett nytt rom (vert)</button>
+  <hr><label>Romkode</label><input id="onlineCode" maxlength="6" placeholder="F.eks. A7K9Q2" style="text-transform:uppercase">
+  <button class="secondary" onclick="onlineJoinRoom()">Bli med i rom</button>
+ </div>
+ <div id="onlineRoom" class="hidden">
+  <div class="stat center">Romkode: <strong class="red big" id="onlineRoomCode"></strong><br><span class="small" id="onlineRole"></span></div>
+  <h3>Spillere i rommet</h3><div id="onlinePlayers"></div>
+  <p class="small" id="onlineRoomNote">Del romkoden med resten av gjengen.</p>
+  <button class="secondary" onclick="onlineLeaveRoom()">Forlat rommet</button>
+ </div>
+</section>
+<section id="home">
+ <div class="panel center"><h2>Velkommen til spillkvelden</h2><p class="small">Velg hvilket spill dere vil spille.</p></div>
+ <button class="game-card" onclick="showGame('imposterSetup')"><strong>🕵️ IMPOSTER</strong><span>Finn spilleren som ikke kjenner ordet.</span></button>
+ <button class="game-card" onclick="showGame('kokSetup')"><strong>🤥 KOKKELIMONKE</strong><span>Bløff, lur de andre og finn den ekte forklaringen.</span></button>
+ <button class="game-card" onclick="showGame('aliasSetup')"><strong>🗣️ ALIAS – KAOSVERSJON</strong><span>Forklar ord med rare begrensninger.</span></button>
+ <button class="game-card" onclick="showGame('guessSetup')"><strong>📏 GJETT</strong><span>Gjett lengde, vekt og høyde på merkelige ting.</span></button>
+ <button class="game-card" onclick="showGame('musicSetup')"><strong>🎵 MUSIKKQUIZ</strong><span>Hør en låtsnutt – gjett artist, tittel og utgivelsesår.</span></button>
+ <div class="panel" id="partyPanel"><div class="toggle-row"><div><h3 style="margin:0">🍻 PARTY-MODUS</h3><p class="small" style="margin:4px 0 0">Festdesign og slurker som deles ut ved seire.</p></div><button id="partyToggle" class="toggle" aria-label="Slå party-modus av eller på" onclick="togglePartyMode()"></button></div><div id="partySettings" class="hidden"><hr><p class="small">Velg hvor mange slurker vinnerne får dele ut i hvert spill.</p><div class="party-grid"><label>Imposter<input id="partyImposter" type="number" min="0" max="20" value="3" onchange="savePartySettings()"></label><label>Kokkelimonke<input id="partyKok" type="number" min="0" max="20" value="3" onchange="savePartySettings()"></label><label>Alias<input id="partyAlias" type="number" min="0" max="20" value="2" onchange="savePartySettings()"></label><label>Gjett<input id="partyGuess" type="number" min="0" max="20" value="3" onchange="savePartySettings()"></label><label>Musikkquiz<input id="partyMusic" type="number" min="0" max="20" value="3" onchange="savePartySettings()"></label></div><div id="partySummary" class="stat"></div><button class="secondary" onclick="resetPartySlurks()">Nullstill slurkoversikt</button></div></div>
+ <div class="panel"><h3>🏆 Poengtavle</h3><div id="homeScores"></div><button class="secondary" onclick="resetScores()">Nullstill poeng</button></div>
+ <div id="multiPanel" class="panel hidden"><div id="mpViewBar" class="mp-viewbar"><button class="secondary" onclick="mpShowLobby()">← Til lobby</button><span>🎮 SPILLKVELD</span></div><h2 id="mpLobbyTitle">🎮 Felles spillrom</h2><div id="mpStatus" class="stat">Kobler til spillrommet …</div><div id="mpHostControls" class="hidden"><p class="small">Du er vert. Velg spill og styr rundene herfra.</p>
+  <label>Imposter-kategori</label><select id="mpCategory"><option>Alle</option><option>Mat</option><option>Norge</option><option>Sport</option><option>Dyr</option><option>Popkultur</option><option>Steder</option><option>Kjente personer</option><option>Film og TV</option></select>
+  <label>Antall impostere</label><select id="mpImposterCount"><option value="1">1 imposter</option><option value="2">2 impostere</option><option value="3">3 impostere</option></select>
+  <label>Kokkelimonke – vanskelighetsgrad</label><select id="mpKokDifficulty"><option>Vanskelig</option><option>Ekspert</option><option>Umulig</option></select>
+  <label>Gjett – kategori</label><select id="mpGuessCategory"><option value="Alle">Bland alt</option><option value="Lengde">Lengde</option><option value="Vekt">Vekt</option><option value="Høyde">Høyde</option></select>
+  <button class="secondary" onclick="showGame('musicSetup')">⚙️ Sett opp Spotify / låter</button><div class="mp-actions"><button onclick="mpStart('imposter')">🕵️ Imposter</button><button onclick="mpStart('kok')">🤥 Kokkelimonke</button><button onclick="mpStart('alias')">🗣️ Alias</button><button onclick="mpStart('guess')">📏 Gjett</button><button onclick="mpStart('music')">🎵 Musikkquiz</button></div><button class="secondary" onclick="mpAdvance()">Neste steg / vis fasit</button><button class="secondary" onclick="mpEndGame()">Avslutt spillet</button><button class="secondary" onclick="resetScores()">Nullstill felles poeng</button></div><div id="mpPlayerArea"><p class="small">Når verten starter et spill, vises det automatisk her.</p></div><div id="mpScores"></div></div>
+</section>
+
+<section id="imposterSetup" class="hidden"><div class="panel"><h2>🕵️ Imposter</h2><p class="small">Legg inn spillerne i ønsket rekkefølge.</p>
+ <div class="row"><input id="newPlayer" placeholder="Skriv navn"><button onclick="addPlayer()">Legg til</button></div><div id="playerList"></div>
+ <label>Kategori</label><select id="category"><option>Alle</option><option>Mat</option><option>Norge</option><option>Sport</option><option>Dyr</option><option>Popkultur</option><option>Steder</option><option>Kjente personer</option><option>Film og TV</option></select>
+ <label>Antall impostere</label><select id="imposterCount"><option value="1">1 imposter</option><option value="2">2 impostere</option><option value="3">3 impostere</option></select>
+ <button onclick="startImposter()">Start runde</button><button class="secondary" onclick="goHome()">Til forsiden</button></div></section>
+<section id="imposterReveal" class="hidden"><div class="panel center"><h2>Hemmelig rolle</h2><p id="revealProgress" class="small"></p><div id="roleContent" class="big">Klar?</div><p id="roleHint" class="small"></p><button id="revealButton" onclick="revealRole()">Vis min rolle</button><button class="secondary" onclick="goHome()">Avbryt</button></div></section>
+<section id="imposterVote" class="hidden"><div class="panel center"><h2>🗳️ Hemmelig avstemning</h2><p id="voteProgress" class="small"></p><h3 id="voterName"></h3><p>Hvem tror du er imposteren?</p><div id="voteOptions"></div><p class="small">Stemmen vises ikke før alle har stemt.</p></div></section>
+<section id="imposterResult" class="hidden"><div class="panel"><h2>🕵️ Resultatet</h2><div id="imposterResultText"></div><button onclick="goHome()">Til forsiden</button></div></section>
+
+<section id="kokSetup" class="hidden"><div class="panel"><h2>🤥 Kokkelimonke</h2><p>Alle skriver en falsk forklaring. Deretter skal dere finne den ekte.</p>
+ <div class="row"><input id="kokNewPlayer" placeholder="Spillernavn"><button onclick="addNamedPlayer('kok')">Legg til</button></div><div id="kokPlayerList"></div>
+ <label>Vanskelighetsgrad</label><select id="kokDifficulty"><option>Vanskelig</option><option>Ekspert</option><option>Umulig</option></select>
+ <button onclick="startKok()">Start Kokkelimonke</button><button class="secondary" onclick="goHome()">Til forsiden</button></div></section>
+<section id="kokWrite" class="hidden"><div class="panel center"><h2>🤥 Finn på en forklaring</h2><p id="kokWriteProgress" class="small"></p><div class="big red" id="kokWord"></div><p class="small" id="kokPrompt">Skriv en forklaring som kan lure de andre.</p><textarea id="kokAnswer" placeholder="Skriv din bløff her..."></textarea><button onclick="submitKokAnswer()">Send forklaring</button></div></section>
+<section id="kokVote" class="hidden"><div class="panel center"><h2>🗳️ Hvilken forklaring er riktig?</h2><p id="kokVoteProgress" class="small"></p><div id="kokVoteOptions"></div><p class="small">Stem én om gangen og gi telefonen videre.</p></div></section>
+<section id="kokResult" class="hidden"><div class="panel"><h2>🤥 Kokkelimonke – fasit</h2><div id="kokResultText"></div><button onclick="goHome()">Til forsiden</button></div></section>
+
+<section id="aliasSetup" class="hidden"><div class="panel"><h2>🗣️ Alias – kaosversjon</h2><p>Én forklarer, resten gjetter.</p><div class="row"><input id="aliasNewPlayer" placeholder="Spillernavn"><button onclick="addNamedPlayer('alias')">Legg til</button></div><div id="aliasPlayerList"></div><button onclick="startAlias()">Start Alias</button><button class="secondary" onclick="goHome()">Til forsiden</button></div></section>
+<section id="aliasGame" class="hidden"><div class="panel center"><h2>🗣️ Alias – kaos!</h2><p id="aliasPlayer" class="small"></p><div class="big red" id="aliasWord">Trykk start</div><div class="notice" id="aliasRule"></div><div class="big" id="aliasTimer">60</div><button onclick="nextAliasWord()">Neste ord</button><button class="green" onclick="aliasCorrect()">Riktig! +1 poeng</button><button class="secondary" onclick="startAliasTimer()">Start 60 sekunder</button><button class="secondary" onclick="finishAliasTurn()">Avslutt tur</button></div></section>
+
+<section id="guessSetup" class="hidden"><div class="panel"><h2>📏 Gjett</h2><p>Alle skriver inn sitt estimat. Den som er nærmest får 2 poeng, nest nærmest får 1 poeng.</p>
+ <div class="row"><input id="guessNewPlayer" placeholder="Spillernavn"><button onclick="addNamedPlayer('guess')">Legg til</button></div><div id="guessPlayerList"></div>
+ <label>Velg kategori</label><select id="guessCategory"><option value="Alle">Bland alt</option><option value="Lengde">Lengde</option><option value="Vekt">Vekt</option><option value="Høyde">Høyde</option></select>
+ <button onclick="startGuess()">Start Gjett</button><button class="secondary" onclick="goHome()">Til forsiden</button></div></section>
+<section id="guessPlay" class="hidden"><div class="panel center"><h2>📏 GJETT!</h2><p id="guessProgress" class="small"></p><div class="big red" id="guessQuestion"></div><div class="stat" id="guessUnit"></div><label id="guessPlayerLabel">Skriv estimatet ditt</label><input id="guessInput" type="number" step="any" placeholder="Skriv tallet ditt"><button onclick="submitGuess()">Lås svaret</button><p class="small">Ikke vis svaret til de andre. Gi telefonen videre.</p></div></section>
+<section id="guessResult" class="hidden"><div class="panel"><h2>🏆 Gjett – fasit</h2><div id="guessResultText"></div><button onclick="nextGuess()">Neste spørsmål</button><button class="secondary" onclick="goHome()">Avslutt til forsiden</button></div></section>
+
+<section id="musicSetup" class="hidden"><div class="panel"><h2>🎵 Musikkquiz</h2><div class="music-art"><div class="music-disc">💿</div><h2>GJENKJENN LÅTA</h2><p class="small">Spotify Premium · 12 sekunders klipp</p></div><p class="small">Vertens mobil spiller musikken på høyttaler. Spillerne svarer etter tur på samme telefon.</p><label>Spotify Client ID</label><input id="spotifyClientId" placeholder="Lim inn Client ID fra Spotify Developer Dashboard"><button onclick="saveSpotifyClientId()">Lagre Client ID</button><button class="secondary" onclick="spotifyConnect()">🎧 Koble til Spotify Premium</button><div id="spotifyStatus" class="notice">Spotify er ikke tilkoblet ennå.</div><label>Legg til låter (én per linje)</label><p class="small">Format: Spotify-lenke eller URI | Artist | Sangtittel | Utgivelsesår<br>Eksempel: spotify:track:SPOR_ID | Artistnavn | Sangtittel | 2004</p><textarea id="musicTrackInput" placeholder="spotify:track:... | Artist | Sang | 2004"></textarea><button onclick="saveMusicTracks()">Lagre låter</button><div id="musicTrackList"></div><label>Spillere</label><div class="row"><input id="musicNewPlayer" placeholder="Spillernavn"><button onclick="addMusicPlayer()">Legg til</button></div><div id="musicPlayers"></div><label>Spørsmålstype</label><select id="musicQuestionType"><option value="mix">Bland alt</option><option value="title">Sangtittel</option><option value="artist">Artist</option><option value="year">Utgivelsesår</option></select><button onclick="startMusicQuiz()">Start musikkquiz</button><button class="secondary" onclick="goHome()">Til forsiden</button></div></section>
+<section id="musicPlay" class="hidden"><div class="panel center"><h2>🎵 Musikkquiz</h2><p id="musicProgress" class="small"></p><div class="music-art"><div class="music-disc">🎧</div><div class="big">LYTT NØYE!</div><p class="small">Ikke rop svaret!</p></div><div id="musicPlayerStatus" class="notice">Klar til å spille.</div><button id="musicPlayButton" onclick="playMusicSnippet()">▶ Spill 12 sekunders snutt</button><button class="secondary" onclick="replayMusicSnippet()">↻ Spill snutten igjen</button><label id="musicAnswerLabel">Skriv svaret ditt</label><input id="musicAnswerInput" placeholder="Ditt svar"><button class="green" onclick="submitMusicAnswer()">Lås svaret</button><p class="small">Gi telefonen videre. Svaret skjules for neste spiller.</p></div></section>
+<section id="musicResult" class="hidden"><div class="panel"><h2>🎶 Musikkquiz – fasit</h2><div id="musicResultText"></div><button onclick="nextMusicQuestion()">Neste låt</button><button class="secondary" onclick="goHome()">Avslutt til forsiden</button></div></section>
+
+</main><footer>SPILLKVELD • Laget for vennegjengen ❤️</footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script>
+// Firebase-konfigurasjon for SPILLKVELD
+const firebaseConfig = {
+ apiKey: "AIzaSyALOe2fLVJX_xB0oIRKKjE1jUEkC7j4tQg",
+ authDomain: "spell-kveld.firebaseapp.com",
+ databaseURL: "https://spell-kveld-default-rtdb.europe-west1.firebasedatabase.app",
+ projectId: "spell-kveld",
+ storageBucket: "spell-kveld.firebasestorage.app",
+ messagingSenderId: "926854128851",
+ appId: "1:926854128851:web:187d5c1377031c54636026",
+ measurementId: "G-KJT4LKY7DR"
+};
+firebase.initializeApp(firebaseConfig);
+const onlineAuth=firebase.auth(), onlineDb=firebase.database();
+let onlineUser=null, onlineRoomCode=null, onlineIsHost=false, onlinePlayersRef=null, onlineRoomRef=null;
+onlineAuth.signInAnonymously().then(c=>{onlineUser=c.user;document.getElementById('fbStatus').textContent='Tilkoblet Firebase ✓';}).catch(e=>{document.getElementById('fbStatus').textContent='Firebase-feil: '+e.message;});
+function onlineCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let out='';for(let i=0;i<6;i++)out+=chars[Math.floor(Math.random()*chars.length)];return out;}
+function onlineName(){return (document.getElementById('onlineName').value||'Spiller').trim().slice(0,20)||'Spiller';}
+async function onlineCreateRoom(){
+ if(!onlineUser)return alert('Venter på Firebase-innlogging. Prøv igjen om litt.');
+ const name=onlineName(); let code=onlineCode(), ref=onlineDb.ref('rooms/'+code);
+ try{let snap=await ref.child('hostUid').once('value');while(snap.exists()){code=onlineCode();ref=onlineDb.ref('rooms/'+code);snap=await ref.child('hostUid').once('value');}
+ await ref.set({hostUid:onlineUser.uid,createdAt:firebase.database.ServerValue.TIMESTAMP,players:{[onlineUser.uid]:{name,joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true}}});
+ onlineEnterRoom(code,true);
+ }catch(e){alert('Kunne ikke opprette rom: '+e.message+'\nKontroller Firebase-reglene.');}
+}
+async function onlineJoinRoom(){
+ if(!onlineUser)return alert('Venter på Firebase-innlogging. Prøv igjen om litt.');
+ const code=document.getElementById('onlineCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code))return alert('Skriv inn en romkode på 6 tegn.');
+ const ref=onlineDb.ref('rooms/'+code);
+ try{const hostSnap=await ref.child('hostUid').once('value');if(!hostSnap.exists())return alert('Fant ikke rommet. Sjekk koden.');
+ await ref.child('players/'+onlineUser.uid).set({name:onlineName(),joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true});
+ onlineEnterRoom(code,hostSnap.val()===onlineUser.uid);
+ }catch(e){alert('Kunne ikke bli med: '+e.message+'\nKontroller Firebase-reglene.');}
+}
+function onlineEnterRoom(code,isHost){
+ onlineRoomCode=code;onlineIsHost=isHost;onlineRoomRef=onlineDb.ref('rooms/'+code);onlinePlayersRef=onlineRoomRef.child('players');
+ document.getElementById('onlineLogin').classList.add('hidden');document.getElementById('onlineRoom').classList.remove('hidden');
+ document.getElementById('onlineRoomCode').textContent=code;document.getElementById('onlineRole').textContent=isHost?'Du er vert':'Du er spiller';
+ onlinePlayersRef.on('value',snap=>{const data=snap.val()||{};document.getElementById('onlinePlayers').innerHTML=Object.entries(data).map(([uid,p])=>`<div class="player-row"><span>${escapeHtml(p.name||'Spiller')} ${''}</span><span class="small">${uid===onlineUser.uid?'(deg)':''}</span></div>`).join('')||'<p class="small">Ingen spillere ennå.</p>';});
+ onlineRoomRef.child('hostUid').once('value').then(s=>{document.getElementById('onlineRole').textContent=s.val()===onlineUser.uid?'Du er vert':'Du er spiller';});
+ onlineRoomRef.child('players/'+onlineUser.uid+'/online').onDisconnect().set(false);
+ document.getElementById('onlineRoomNote').textContent=isHost?'Del koden. Du styrer spillene fra felles spillrom.':'Du er koblet til. Spillene styres av verten.';document.body.classList.add('mp-connected');if(typeof mpInit==='function')mpInit();
+}
+async function onlineLeaveRoom(){if(!onlineRoomCode)return;try{if(onlinePlayersRef)onlinePlayersRef.off();if(onlineRoomRef){onlineRoomRef.child('game').off();onlineRoomRef.child('scores').off();onlineRoomRef.child('submissions').off();await onlineRoomRef.child('players/'+onlineUser.uid).remove();}}catch(e){}if(mpAutoRevealTimer){clearTimeout(mpAutoRevealTimer);mpAutoRevealTimer=null;}mpLobbyView=false;document.body.classList.remove('mp-playing');onlineRoomCode=null;onlineRoomRef=null;onlinePlayersRef=null;document.body.classList.remove('mp-connected');document.getElementById('multiPanel').classList.add('hidden');document.getElementById('onlineRoom').classList.add('hidden');document.getElementById('onlineLogin').classList.remove('hidden');}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const screens=["home","imposterSetup","imposterReveal","imposterVote","imposterResult","kokSetup","kokWrite","kokVote","kokResult","aliasSetup","aliasGame","guessSetup","guessPlay","guessResult","musicSetup","musicPlay","musicResult"];
+let players=[],kokPlayers=[],aliasPlayers=[],guessPlayers=[],roles=[],imposters=[],revealIndex=0,votes=[],voteIndex=0,currentWord=null;
+let kokIndex=0,kokAnswers=[],kokVotes=[],kokVoteIndex=0;
+let guessPool=[],guessCurrent=null,guessIndex=0,guessAnswers=[],guessPlayerIndex=0;
+function showGame(id){screens.forEach(s=>$(s).classList.add("hidden"));$(id).classList.remove("hidden");if(id==="home")renderScores();if(id==="imposterSetup")renderPlayers();if(id==="kokSetup")renderNamedPlayers("kok");if(id==="aliasSetup")renderNamedPlayers("alias");if(id==="guessSetup")renderNamedPlayers("guess");if(id==="musicSetup")renderMusicSetup()}
+function goHome(){if(aliasInterval)clearInterval(aliasInterval);aliasInterval=null;showGame("home")}
+function randomInt(max){return Math.floor(Math.random()*max)}
+function shuffle(a){let b=[...a];for(let i=b.length-1;i>0;i--){let j=randomInt(i+1);[b[i],b[j]]=[b[j],b[i]]}return b}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function getScores(){try{return JSON.parse(localStorage.getItem("spillScores")||"{}")}catch{return {}}}
+function saveScores(s){localStorage.setItem("spillScores",JSON.stringify(s))}
+function addScore(n,p){let s=getScores();s[n]=(s[n]||0)+p;saveScores(s)}
+function renderScores(){let s=getScores(),names=Object.keys(s).sort((a,b)=>s[b]-s[a]);$("homeScores").innerHTML=names.length?names.map(n=>`<div class="player-row"><span>${escapeHtml(n)}</span><span class="score">${s[n]} poeng</span></div>`).join(""):'<p class="small">Ingen poeng ennå. Spill en runde!</p>'}
+function resetScores(){if(confirm("Vil dere nullstille alle poeng?")){localStorage.removeItem("spillScores");renderScores()}}
+function addNamedPlayer(which){let input=$(which+"NewPlayer"),list=which==="kok"?kokPlayers:which==="alias"?aliasPlayers:guessPlayers,n=input.value.trim();if(!n)return;if(list.some(p=>p.toLowerCase()===n.toLowerCase()))return alert("Navnet finnes allerede.");list.push(n);input.value="";renderNamedPlayers(which)}
+function renderNamedPlayers(which){let list=which==="kok"?kokPlayers:which==="alias"?aliasPlayers:guessPlayers;$(which+"PlayerList").innerHTML=list.map((p,i)=>`<div class="player-row"><span>${escapeHtml(p)}</span><button class="secondary" style="width:auto;margin:0;padding:6px 10px" onclick="removeNamedPlayer('${which}',${i})">Fjern</button></div>`).join("")}
+function removeNamedPlayer(which,i){(which==="kok"?kokPlayers:which==="alias"?aliasPlayers:guessPlayers).splice(i,1);renderNamedPlayers(which)}
+/* IMPOSTER */
+const words=[["Mat","Pizza"],["Mat","Brunost"],["Mat","Taco"],["Mat","Sushi"],["Mat","Vaffel"],["Mat","Kebab"],["Norge","Trolltunga"],["Norge","17. mai"],["Norge","Lofoten"],["Norge","Flåm"],["Sport","Fotball"],["Sport","Dart"],["Sport","Langrenn"],["Sport","Håndball"],["Dyr","Pingvin"],["Dyr","Kenguru"],["Dyr","Flamingo"],["Dyr","Blekksprut"],["Popkultur","Taylor Swift"],["Popkultur","MrBeast"],["Steder","Paris"],["Steder","Las Vegas"],["Kjente personer","Erling Haaland"],["Kjente personer","Kong Harald"],["Kjente personer","Dronning Sonja"],["Film og TV","Harry Potter"],["Film og TV","The Office"],["Film og TV","Shrek"],["Film og TV","Titanic"]];
+const hints={"Pizza":"Italiensk mat","Brunost":"Norsk mat","Taco":"Mat","Sushi":"Mat","Vaffel":"Mat","Kebab":"Mat","Trolltunga":"Norsk sted","17. mai":"Norsk tradisjon","Lofoten":"Norsk sted","Flåm":"Norsk sted","Fotball":"Sport","Dart":"Sport","Langrenn":"Sport","Håndball":"Sport","Pingvin":"Dyr","Kenguru":"Dyr","Flamingo":"Dyr","Blekksprut":"Dyr","Taylor Swift":"Artist","MrBeast":"Kjent person","Paris":"By","Las Vegas":"By","Erling Haaland":"Norsk fotballspiller","Kong Harald":"Norsk konge","Dronning Sonja":"Norsk kongelig","Harry Potter":"Film/bok","The Office":"TV-serie","Shrek":"Film","Titanic":"Film"};
+function addPlayer(){let n=$("newPlayer").value.trim();if(!n)return;if(players.some(p=>p.toLowerCase()===n.toLowerCase()))return alert("Navnet finnes allerede.");players.push(n);$("newPlayer").value="";renderPlayers()}
+function removePlayer(i){players.splice(i,1);renderPlayers()}
+function renderPlayers(){$("playerList").innerHTML=players.map((p,i)=>`<div class="player-row"><span>${escapeHtml(p)}</span><button class="secondary" style="width:auto;margin:0;padding:6px 10px" onclick="removePlayer(${i})">Fjern</button></div>`).join("")}
+function startImposter(){if(players.length<3)return alert("Dere må være minst 3 spillere.");let count=+$("imposterCount").value,cat=$("category").value,pool=cat==="Alle"?words:words.filter(w=>w[0]===cat);if(count>=players.length)return alert("Det må være minst én vanlig spiller.");currentWord=pool[randomInt(pool.length)];imposters=shuffle(players).slice(0,count);roles=players.map(name=>({name,imposter:imposters.includes(name)}));revealIndex=0;showGame("imposterReveal");renderReveal()}
+function renderReveal(){$("revealProgress").textContent=`Spiller ${revealIndex+1} av ${roles.length}`;$("roleContent").textContent=roles[revealIndex].name;$("roleHint").textContent="Gi telefonen videre – ikke se på skjermen til neste spiller.";$("revealButton").textContent="Vis min rolle";$("revealButton").onclick=revealRole}
+function revealRole(){let r=roles[revealIndex];if($("roleContent").textContent===r.name){$("roleContent").textContent=r.imposter?"🕵️ DU ER IMPOSTER!":"🔐 "+currentWord[1];$("roleHint").textContent=r.imposter?"Prøv å avsløre ordet uten å bli oppdaget. Hint: "+currentWord[0]:"Du kjenner ordet. Ikke avslør det direkte!";$("revealButton").textContent="Skjul og gi videre";$("revealButton").onclick=nextReveal}}
+function nextReveal(){revealIndex++;if(revealIndex<roles.length)renderReveal();else{votes=[];voteIndex=0;showGame("imposterVote");renderImposterVote()}}
+function renderImposterVote(){$("voteProgress").textContent=`Stemme ${voteIndex+1} av ${players.length}`;$("voterName").textContent=players[voteIndex]+" – hvem er imposteren?";$("voteOptions").innerHTML=players.filter(p=>p!==players[voteIndex]).map(p=>`<button class="vote-option" onclick="castImposterVote('${encodeURIComponent(p)}')">${escapeHtml(p)}</button>`).join("")}
+function castImposterVote(e){votes.push({voter:players[voteIndex],target:decodeURIComponent(e)});voteIndex++;if(voteIndex<players.length)renderImposterVote();else finishImposter()}
+function finishImposter(){let tally={};players.forEach(p=>tally[p]=0);votes.forEach(v=>tally[v.target]++);let max=Math.max(...Object.values(tally)),leaders=players.filter(p=>tally[p]===max);
+ // Hver riktig stemme gir ett poeng. En imposter slipper unna dersom ingen av imposternes navn er entydig eneste toppkandidat.
+ votes.forEach(v=>{if(imposters.includes(v.target)){addScore(v.voter,1);partyAward(v.voter,"imposter")}});
+ let allCaught=imposters.every(p=>leaders.length===1&&leaders[0]===p);if(!allCaught)imposters.forEach(p=>{addScore(p,2);partyAward(p,"imposter")});
+ let s=getScores();$("imposterResultText").innerHTML=`<div class="notice">Ordet var <strong>${escapeHtml(currentWord[1])}</strong> (${escapeHtml(currentWord[0])}).</div><h3>Imposter${imposters.length>1?"e":""}: ${imposters.map(escapeHtml).join(", ")}</h3><h3>${allCaught?"Imposteren ble avslørt! 🎯":"Minst én imposter slapp unna! 😈"}</h3><h3>Stemmer</h3>`+players.map(p=>`<div class="player-row"><span>${escapeHtml(p)}</span><strong>${tally[p]} stemmer</strong></div>`).join("")+`<hr><h3>Poeng etter runden</h3>`+players.map(p=>`<div class="player-row"><span>${escapeHtml(p)}</span><span class="score">${s[p]||0} poeng</span></div>`).join("");showGame("imposterResult")}
+
+/* KOKKELIMONKE: 100 oppgaver, tre nivåer */
+const kokWords=[
+["Defenestrasjon","Å kaste noen eller noe ut gjennom et vindu.","Vanskelig"],["Petrikor","Den karakteristiske lukten når regn treffer tørr jord.","Vanskelig"],["Apofeni","Å oppfatte mønstre eller sammenhenger i tilfeldige data.","Vanskelig"],["Pareidoli","Å se ansikter eller figurer i tilfeldige mønstre.","Vanskelig"],["Palimpsest","Et manuskript der eldre tekst er skrapt bort og skrevet over.","Vanskelig"],["Anhedoni","Manglende evne til å oppleve glede.","Vanskelig"],["Flanør","En person som vandrer rundt i byen uten bestemt mål.","Vanskelig"],["Limerens","En intens og ofte besettende forelskelse.","Vanskelig"],["Synekdoke","En talemåte der en del representerer helheten eller omvendt.","Vanskelig"],["Apokryf","Noe med usikker eller tvilsom opprinnelse.","Vanskelig"],["Obskurantisme","Motstand mot kunnskap og opplysning.","Vanskelig"],["Misantrop","En person som misliker mennesker generelt.","Vanskelig"],["Tautologi","En unødvendig gjentakelse av samme betydning.","Vanskelig"],["Borborygmus","Rumling og lyder fra mage og tarm.","Vanskelig"],["Doppelgänger","En person som ligner svært mye på en annen.","Vanskelig"],["Palindrom","Et ord eller en tekst som leses likt begge veier.","Vanskelig"],["Pangram","En setning som inneholder alle bokstavene i alfabetet.","Vanskelig"],["Anagram","Et ord laget ved å stokke om bokstavene i et annet ord.","Vanskelig"],["Triskaidekafobi","Frykt for tallet 13.","Vanskelig"],["Hypnagogisk","Noe som gjelder overgangen mellom våkenhet og søvn.","Vanskelig"],["MacGuffin","En gjenstand eller et mål som driver handlingen i en film.","Vanskelig"],["Mockumentary","En fiktiv film laget som om den var en dokumentar.","Vanskelig"],["Dystopi","En forestilling om et svært dårlig eller undertrykkende samfunn.","Vanskelig"],["Utopi","En forestilling om et perfekt samfunn.","Vanskelig"],["Cameo","En kort gjesteopptreden i film eller TV.","Vanskelig"],["Cliffhanger","En dramatisk avslutning som etterlater publikum i spenning.","Vanskelig"],["Antikythera-mekanismen","En gammel gresk mekanisk innretning som beregnet astronomiske bevegelser.","Vanskelig"],["Voynich-manuskriptet","En illustrert bok skrevet med et skriftsystem som ikke er tydet sikkert.","Vanskelig"],["Fata morgana","En optisk illusjon der fjerne objekter ser ut til å sveve eller endre form.","Vanskelig"],["Tardigrad","Et mikroskopisk dyr som kan overleve ekstreme miljøforhold.","Vanskelig"],["Kleptoparasitt","Et dyr som stjeler mat fra andre dyr.","Ekspert"],["Myrmekofag","Et dyr som hovedsakelig spiser maur.","Ekspert"],["Dendrokronologi","Datering av treverk ved å undersøke årringer.","Ekspert"],["Limnologi","Vitenskapen om innsjøer og ferskvannssystemer.","Ekspert"],["Solipsisme","Filosofisk syn om at bare ens eget sinn er sikkert eksisterende.","Ekspert"],["Metafiksjon","En fortelling som viser at den er bevisst på at den er en fortelling.","Ekspert"],["Prosopagnosi","Vansker med å kjenne igjen ansikter.","Ekspert"],["Ultrakrepidarianisme","Å uttale seg skråsikkert om noe man ikke har kunnskap om.","Ekspert"],["Kryptozoologi","Studiet av påståtte, ukjente dyrearter.","Ekspert"],["Bioluminescens","Når levende organismer produserer sitt eget lys.","Ekspert"],["Geode","En stein med hulrom som ofte er dekket av krystaller.","Ekspert"],["Pangolin","Et skjellkledd pattedyr som spiser maur og termitter.","Ekspert"],["Kakapo","En stor, nattaktiv og flygeudyktig papegøye fra New Zealand.","Ekspert"],["Aye-aye","En nattaktiv lemur med en svært lang og tynn finger.","Ekspert"],["Okapi","Et afrikansk pattedyr som er i slekt med sjiraffen.","Ekspert"],["Narhval","En hval kjent for en lang, spiralformet støttann.","Ekspert"],["Axolotl","En salamander som kan beholde larvetrekk hele livet.","Ekspert"],["Petrifikasjon","Prosessen der noe blir forsteinet.","Ekspert"],["Entomolog","En forsker som studerer insekter.","Ekspert"],["Ornitolog","En forsker som studerer fugler.","Ekspert"],["The Happiness of the Katakuris","En familie driver et gjestehus der gjestene stadig dør på bisarre måter.","Ekspert"],["The Man Who Sleeps","En student trekker seg gradvis bort fra samfunnet og hverdagen.","Ekspert"],["The Cremator","En krematoriearbeider blir stadig mer besatt av døden og nazistisk ideologi.","Ekspert"],["The Bed Sitting Room","En absurd komedie om mennesker i Storbritannia etter en atomkrig.","Ekspert"],["The Lair of the White Worm","En arkeolog oppdager en mystisk slangegud og en farlig kult.","Ekspert"],["The City of Lost Children","En vitenskapsmann kidnapper barn for å stjele drømmene deres.","Ekspert"],["The Bothersome Man","En mann havner i en tilsynelatende perfekt, men følelsesmessig tom by.","Ekspert"],["The Greasy Strangler","En bisarr historie om en far, en sønn og en grotesk morder.","Ekspert"],["The Tenth Victim","I fremtiden deltar mennesker i et TV-overført jaktspill.","Ekspert"],["The Man Who Haunted Himself","En mann overlever en ulykke og oppdager en mystisk dobbeltgjenger.","Ekspert"],["A Pigeon Sat on a Branch Reflecting on Existence","To omreisende selgere opplever absurde møter i en merkelig hverdag.","Umulig"],["The Lobster","Single mennesker må finne en partner, ellers blir de forvandlet til dyr.","Umulig"],["Swiss Army Man","En strandet mann blir venn med et lik med svært uvanlige egenskaper.","Umulig"],["Rubber","Et bildekk får liv og begynner å drepe mennesker med tankekraft.","Umulig"],["Tusk","En podkastvert blir fanget av en mann som vil forvandle ham til en hvalross.","Umulig"],["Sorry to Bother You","En telefonselger oppdager at en merkelig stemme kan gi ham suksess.","Umulig"],["The Platform","Fanger bor i et vertikalt fengsel der mat sendes nedover etasjene.","Umulig"],["Being John Malkovich","En mann finner en portal som lar folk oppleve verden gjennom skuespilleren.","Umulig"],["Floccinaucinihilipilification","Å vurdere noe som fullstendig verdiløst.","Umulig"],["Hippopotomonstrosesquipedaliophobia","Et humoristisk navn på frykt for lange ord.","Umulig"],["Pneumonoultramicroscopicsilicovolcanoconiosis","En lungesykdom knyttet til innånding av svært fint silikastøv.","Umulig"],["Clinomania","En sterk trang til å bli liggende i sengen.","Umulig"],["Logorrhea","Overdreven og ukontrollerbar prating.","Umulig"],["Onomatopoetikon","Et ord som etterligner en lyd, som «mjau» eller «svisj».","Umulig"],["Ultrakrepidarian","En person som uttaler seg om ting uten å ha kunnskap om dem.","Umulig"],["The Killing of a Sacred Deer","En kirurg vikles inn i en uhyggelig situasjon med en mystisk tenåring.","Umulig"],["The Man Who Sleeps","En film om en mann som velger å trekke seg unna livet og samfunnet.","Umulig"],["The Holy Mountain","En surrealistisk reise der en gruppe søker åndelig opplysning.","Umulig"],["The Color of Pomegranates","En poetisk og svært symbolsk film om livet til en armensk poet.","Umulig"],["Eraserhead","En mann forsøker å håndtere et surrealistisk familieliv og et uvanlig barn.","Umulig"],["The Discreet Charm of the Bourgeoisie","En gruppe velstående venner prøver stadig å få spist middag, men hindres av absurde hendelser.","Umulig"],["Hausu","En gruppe skolejenter besøker et hus som begynner å sluke dem på surrealistiske måter.","Umulig"],["The Forbidden Room","En samling absurde historier flettes sammen i en surrealistisk film.","Umulig"],["The Saragossa Manuscript","En soldat opplever historier inni historier på en mystisk reise.","Umulig"],["A Zed & Two Noughts","To zoologbrødre blir besatt av forråtnelse og naturens prosesser.","Umulig"],["The Falls","En mockumentary om mennesker som rammes av en merkelig språklig lidelse.","Umulig"],["Bunny and the Bull","En mann med angst gjenopplever en merkelig reise gjennom fantasien.","Umulig"],["The Ruling Class","En aristokrat tror han er Jesus og skaper kaos i overklassen.","Umulig"],["The Saddest Music in the World","En ølbaronesse arrangerer en konkurranse om verdens tristeste musikk.","Umulig"],["The Boxer's Omen","En kampsportutøver søker hevn og møter bisarre overnaturlige krefter.","Umulig"],["The Lair of the White Worm","En arkeolog møter en kult som dyrker en gigantisk orm.","Umulig"],["The Greasy Strangler","En mann som smører seg inn i fett terroriserer et lokalsamfunn.","Umulig"],["The Bed Sitting Room","Overlevende etter atomkrig lever i et absurd samfunn der mennesker kan bli møbler.","Umulig"],["The Bothersome Man","En mann oppdager at det perfekte samfunnet han bor i mangler ekte følelser.","Umulig"],["The City of Lost Children","En vitenskapsmann forsøker å stjele barns drømmer for å kunne drømme selv.","Umulig"],["The Happiness of the Katakuris","En familie forsøker å skjule dødsfall på et gjestehus gjennom sang og dans.","Umulig"],["The Tenth Victim","Et fremtidig underholdningsprogram gjør jakt på mennesker til en sport.","Umulig"],["The Cremator","En krematoriearbeider blir radikalisert og ser døden som en løsning.","Umulig"],["The Lobster","En mørk satire om samfunnets krav om at alle må være i et parforhold.","Umulig"],["Rubber","Et levende bildekk blir filmens morderiske hovedperson.","Umulig"],["Tusk","En mann blir utsatt for et grotesk eksperiment som gjør ham om til hvalross.","Umulig"],["Swiss Army Man","Et lik blir en merkelig følgesvenn for en ensom mann på en øy.","Umulig"]];
+function startKok(){if(kokPlayers.length<3)return alert("Legg inn minst 3 spillere.");let level=$("kokDifficulty").value,pool=kokWords.filter(x=>x[2]===level);currentWord=pool[randomInt(pool.length)];kokAnswers=[];kokIndex=0;kokVotes=[];kokVoteIndex=0;showGame("kokWrite");renderKokWrite()}
+function renderKokWrite(){$("kokWriteProgress").textContent=`${kokPlayers[kokIndex]} – spiller ${kokIndex+1} av ${kokPlayers.length}`;$("kokWord").textContent=currentWord[0];$("kokPrompt").textContent="Finn på en troverdig forklaring. Ikke vis den til andre.";$("kokAnswer").value=""}
+function submitKokAnswer(){let a=$("kokAnswer").value.trim();if(a.length<3)return alert("Skriv en litt mer utfyllende forklaring.");kokAnswers.push({name:kokPlayers[kokIndex],text:a,real:false});kokIndex++;if(kokIndex<kokPlayers.length)renderKokWrite();else startKokVote()}
+function startKokVote(){kokAnswers=shuffle([...kokAnswers,{name:"FASIT",text:currentWord[1],real:true}]);kokVoteIndex=0;kokVotes=[];showGame("kokVote");renderKokVote()}
+function renderKokVote(){let voter=kokPlayers[kokVoteIndex];$("kokVoteProgress").textContent=`${voter} stemmer – ${kokVoteIndex+1} av ${kokPlayers.length}`;$("kokVoteOptions").innerHTML=kokAnswers.map((a,i)=>`<button class="vote-option" onclick="castKokVote(${i})">${String.fromCharCode(65+i)}. ${escapeHtml(a.text)}</button>`).join("")}
+function castKokVote(i){kokVotes.push({voter:kokPlayers[kokVoteIndex],choice:i});kokVoteIndex++;if(kokVoteIndex<kokPlayers.length)renderKokVote();else showKokResult()}
+function showKokResult(){let fooled={};kokAnswers.filter(a=>!a.real).forEach(a=>fooled[a.name]=0);kokVotes.forEach(v=>{let a=kokAnswers[v.choice];if(a.real){addScore(v.voter,2);partyAward(v.voter,"kok")}else if(a.name!==v.voter)fooled[a.name]=(fooled[a.name]||0)+1});Object.entries(fooled).forEach(([n,c])=>{addScore(n,c);if(c>0)partyAward(n,"kok")});$("kokResultText").innerHTML=`<div class="notice"><strong>${escapeHtml(currentWord[0])}</strong><br>${escapeHtml(currentWord[1])}<br><span class="small">Nivå: ${currentWord[2]}</span></div><h3>Forklaringene</h3>`+kokAnswers.map((a,i)=>`<div class="player-row"><span>${String.fromCharCode(65+i)}. ${escapeHtml(a.text)}</span><strong>${a.real?"✅ FASIT":escapeHtml(a.name)}</strong></div>`).join("")+`<h3>Stemmer</h3>`+kokVotes.map(v=>`<div class="player-row"><span>${escapeHtml(v.voter)}</span><span>${String.fromCharCode(65+v.choice)}</span></div>`).join("")+`<p class="small">Riktig fasit gir 2 poeng. Hver gang noen blir lurt av en bløff, får bløffmakeren 1 poeng.</p>`;showGame("kokResult")}
+
+/* ALIAS */
+const aliasWords=["Brunost","Tannlege","Kenguru","Hyttetur","Flyplass","Dart","Kjærlighet","Vaskemaskin","Influencer","Badeand","Taco","Nabo","Karaoke","Edderkopp","Bryllup","Kjøleskap","Politiker","Snømann","Traktor","Passord","Harry Potter","Pizza","Katt","Hårføner","Ferie","Skilsmisse","Bensinstasjon","Sjøpølse","Kaktus","Tannpirker","Mikrobølgeovn","Søppelbøtte","Kråke","Skilpadde","Koffert","Dronning","Pølsefest"];
+const aliasRules=["Forklar uten å bruke hendene.","Du må hviske hele forklaringen.","Forklar som en sports-kommentator.","Du må synge forklaringen.","Du kan bare bruke tre ord.","Forklar som om du er veldig sint.","Snakk som en robot.","Du må bruke ordet «banan» i forklaringen.","Forklar som om du er en lærer.","Du må stå helt stille.","Forklar som om du er på nyhetene.","Du må rime minst én gang."];
+let aliasIndex=0,aliasSeconds=60,aliasInterval=null,aliasCurrentWord="",aliasSeen=[];
+function startAlias(){if(aliasPlayers.length<2)return alert("Legg inn minst 2 spillere.");aliasIndex=0;aliasSeen=[];showGame("aliasGame");nextAliasWord()}
+function nextAliasWord(){let a=aliasWords.filter(w=>!aliasSeen.includes(w));if(!a.length){aliasSeen=[];a=[...aliasWords]}aliasCurrentWord=a[randomInt(a.length)];aliasSeen.push(aliasCurrentWord);$("aliasWord").textContent=aliasCurrentWord;$("aliasPlayer").textContent="Forklarer: "+aliasPlayers[aliasIndex];$("aliasRule").textContent=aliasRules[randomInt(aliasRules.length)]}
+function aliasCorrect(){addScore(aliasPlayers[aliasIndex],1);partyAward(aliasPlayers[aliasIndex],"alias");nextAliasWord()}
+function startAliasTimer(){if(aliasInterval)clearInterval(aliasInterval);aliasSeconds=60;$("aliasTimer").textContent=aliasSeconds;aliasInterval=setInterval(()=>{aliasSeconds--;$("aliasTimer").textContent=aliasSeconds;if(aliasSeconds<=0){clearInterval(aliasInterval);aliasInterval=null;alert("Tiden er ute!")}},1000)}
+function finishAliasTurn(){if(aliasInterval)clearInterval(aliasInterval);aliasInterval=null;aliasIndex=(aliasIndex+1)%aliasPlayers.length;nextAliasWord();$("aliasTimer").textContent="60"}
+
+/* GJETT – 100 spørsmål. Fasitverdier er omtrentlige der naturen varierer. */
+const guessQuestions=[
+["Lengde","Verdens lengste skip, Seawise Giant","meter",458.45],
+["Lengde","En voksen blåhval","meter",25],
+["Lengde","En fullvoksen anakonda","meter",5],
+["Lengde","Et menneskes tynntarm","meter",6],
+["Lengde","En sjiraffs tunge","cm",45],
+["Lengde","Et strutseegg","cm",15],
+["Lengde","En vanlig bowlingbane","meter",18.29],
+["Lengde","En olympisk svømmebane","meter",50],
+["Lengde","En vanlig tannbørste","cm",19],
+["Lengde","Alle blodårene i et menneske lagt etter hverandre","km",100000],
+["Lengde","En kongepyton","meter",1.5],
+["Lengde","En vanlig banan","cm",18],
+["Lengde","En Boeing 747-8","meter",76.3],
+["Lengde","En maurslukers tunge","cm",60],
+["Lengde","Et menneskehår som vokser på ett år","cm",15],
+["Lengde","En LEGO-kloss med 8 knotter","cm",3.2],
+["Lengde","En kenguruhale","meter",1],
+["Lengde","En klassisk London-dobbeltdekkerbuss","meter",11],
+["Lengde","Verdens lengste limousin, «The American Dream»","meter",30.5],
+["Lengde","En kjempeblekksprut inkludert tentakler","meter",13],
+["Lengde","En fotballbane, lengde","meter",105],
+["Lengde","Lærdalstunnelen","km",24.5],
+["Lengde","En vanlig agurk","cm",20],
+["Lengde","En isbjørns kropp","meter",2.4],
+["Lengde","En moderne Formel 1-bil","meter",5.5],
+["Lengde","En voksen krokodilles hale","meter",2],
+["Lengde","En mennesketunge","cm",9],
+["Lengde","En vanlig fyrstikk","cm",4.3],
+["Lengde","En spermhvals penis","meter",1.8],
+["Lengde","En stor kongekrabbe fra klør til klør","meter",1.8],
+["Lengde","En vanlig gulrot","cm",18],
+["Lengde","En voksen sjiraffs hale","cm",100],
+["Lengde","En vanlig norsk dørbredde","cm",90],
+["Lengde","En fullvoksen krokodille","meter",5],
+["Vekt","En fullvoksen minigris","kg",40],
+["Vekt","Én seigmann","gram",8],
+["Vekt","En blåhval","kg",150000],
+["Vekt","En voksen struts","kg",100],
+["Vekt","Et strutseegg","kg",1.5],
+["Vekt","En voksen isbjørn","kg",450],
+["Vekt","Et menneskes hjerne","kg",1.4],
+["Vekt","Et menneskehjerte","gram",300],
+["Vekt","En voksen sjiraff","kg",1000],
+["Vekt","En vanlig huskatt","kg",4.5],
+["Vekt","En kongepingvin","kg",15],
+["Vekt","En voksen gorilla","kg",160],
+["Vekt","En vanlig potet","gram",150],
+["Vekt","En mennesketann","gram",1.5],
+["Vekt","En voksen elefant","kg",5000],
+["Vekt","En tennisball","gram",57],
+["Vekt","En koala","kg",10],
+["Vekt","En voksen hest","kg",500],
+["Vekt","En brødskive","gram",40],
+["Vekt","En voksen krokodille","kg",500],
+["Vekt","En nyfødt blåhval","kg",2700],
+["Vekt","En golfball","gram",45.9],
+["Vekt","En dachshund","kg",9],
+["Vekt","Et rekordstort gresskar","kg",1200],
+["Vekt","En fyrstikk","gram",0.1],
+["Vekt","En voksen brunbjørn","kg",250],
+["Vekt","To menneskelunger samlet","kg",1],
+["Vekt","En voksen dromedar","kg",600],
+["Vekt","En DVD-plate","gram",16],
+["Vekt","En voksen flamingo","kg",3],
+["Vekt","En pizzabunn","gram",250],
+["Vekt","En voksen elg","kg",400],
+["Vekt","En stor ananas","kg",2],
+["Høyde","Burj Khalifa","meter",828],
+["Høyde","En fullvoksen sjiraff","meter",5.5],
+["Høyde","En struts","meter",2.5],
+["Høyde","Et vanlig kjøleskap","meter",1.8],
+["Høyde","Et trafikklys","meter",3],
+["Høyde","Verdens høyeste kjente tre, Hyperion","meter",116],
+["Høyde","En kenguru stående oppreist","meter",2],
+["Høyde","En norsk postkasse fra bakken","meter",1.2],
+["Høyde","Et basketballmål","meter",3.05],
+["Høyde","En isbjørn stående på bakbeina","meter",3],
+["Høyde","En vanlig norsk dør","meter",2],
+["Høyde","En elefant ved skulderen","meter",3],
+["Høyde","En brannbil","meter",3],
+["Høyde","En gorilla stående oppreist","meter",1.7],
+["Høyde","Et kjøkkenbord","cm",75],
+["Høyde","Gjennomsnittlig norsk mann","cm",180],
+["Høyde","Gjennomsnittlig norsk kvinne","cm",167],
+["Høyde","En kongepingvin","cm",95],
+["Høyde","Et strutseegg stående","cm",15],
+["Høyde","En europall","cm",14.4],
+["Høyde","En kamel ved skulderen","meter",2],
+["Høyde","En vaskemaskin","cm",85],
+["Høyde","En flamingo","meter",1.4],
+["Høyde","En kongeørn","cm",90],
+["Høyde","En lyktestolpe i et boligfelt","meter",6],
+["Høyde","En lama","meter",1.2],
+["Høyde","En dromedar ved skulderen","meter",2],
+["Høyde","En brusboks","cm",12],
+["Høyde","En blåhvals ryggfinne","cm",45],
+["Høyde","En etasje i en vanlig boligblokk","meter",2.5],
+["Høyde","En emu","meter",1.8],
+["Høyde","Mount Everest over havet","meter",8848.86]
+];
+function startGuess(){if(guessPlayers.length<2)return alert("Legg inn minst 2 spillere.");let cat=$("guessCategory").value;guessPool=shuffle(guessQuestions.filter(q=>cat==="Alle"||q[0]===cat));guessIndex=0;showGuessQuestion()}
+function showGuessQuestion(){if(guessIndex>=guessPool.length){alert("Dere har spilt alle spørsmålene i denne kategorien!");showGame("home");return}guessCurrent=guessPool[guessIndex];guessAnswers=[];guessPlayerIndex=0;showGame("guessPlay");renderGuessPlayer()}
+function renderGuessPlayer(){$("guessProgress").textContent=`Spørsmål ${guessIndex+1} av ${guessPool.length} · ${guessCurrent[0]}`;$("guessQuestion").textContent=guessCurrent[1];$("guessUnit").textContent="Svar i "+guessCurrent[2];$("guessPlayerLabel").textContent=guessPlayers[guessPlayerIndex]+" – skriv estimatet ditt";$("guessInput").value=""}
+function submitGuess(){let val=$("guessInput").value;if(val===""||!Number.isFinite(Number(val)))return alert("Skriv inn et tall først.");guessAnswers.push({name:guessPlayers[guessPlayerIndex],value:Number(val)});guessPlayerIndex++;if(guessPlayerIndex<guessPlayers.length)renderGuessPlayer();else showGuessResult()}
+function showGuessResult(){let target=guessCurrent[3],ranked=guessAnswers.map(a=>({...a,diff:Math.abs(a.value-target)})).sort((a,b)=>a.diff-b.diff);let awards=[];if(ranked.length){let first=ranked[0].diff;ranked.filter(a=>a.diff===first).forEach(a=>awards.push({name:a.name,points:2}));let remaining=ranked.filter(a=>a.diff!==first);if(remaining.length){let second=remaining[0].diff;remaining.filter(a=>a.diff===second).forEach(a=>awards.push({name:a.name,points:1}))}}
+ awards.forEach(a=>{addScore(a.name,a.points);if(a.points>0)partyAward(a.name,"guess")});let fmt=n=>Number(n).toLocaleString("nb-NO",{maximumFractionDigits:2});$("guessResultText").innerHTML=`<div class="notice"><strong>Fasit: ${fmt(target)} ${guessCurrent[2]}</strong><br>${escapeHtml(guessCurrent[1])}</div><h3>Resultater – nærmest først</h3>`+ranked.map(a=>{let award=awards.find(x=>x.name===a.name);return `<div class="player-row"><span>${escapeHtml(a.name)}<br><span class="small">Gjettet ${fmt(a.value)} · avvik ${fmt(a.diff)} ${guessCurrent[2]}</span></span><strong class="score">${award?"+"+award.points+" poeng":"0 poeng"}</strong></div>`}).join("")+`<p class="small">2 poeng til nærmest og 1 poeng til nest nærmest. Ved lik avstand får alle på samme plass de samme poengene. Alle andre får 0.</p>`;showGame("guessResult")}
+function nextGuess(){guessIndex++;showGuessQuestion()}
+
+/* PARTY-MODUS */
+let partyEnabled=localStorage.getItem("spillPartyEnabled")==="true";
+let partySlurks=(()=>{try{return JSON.parse(localStorage.getItem("spillPartySlurks")||"{}")}catch(e){return {}}})();
+let partySettings=(()=>{try{return JSON.parse(localStorage.getItem("spillPartySettings")||'{"imposter":3,"kok":3,"alias":2,"guess":3,"music":3}')}catch(e){return {imposter:3,kok:3,alias:2,guess:3,music:3}}})();
+function togglePartyMode(){if(onlineRoomCode&&!mpIsHost())return;partyEnabled=!partyEnabled;localStorage.setItem("spillPartyEnabled",String(partyEnabled));if(onlineRoomCode&&mpIsHost())mpRef().child("settings/partyEnabled").set(partyEnabled);renderPartyMode()}
+function savePartySettings(){if(onlineRoomCode&&!mpIsHost())return;partySettings={imposter:partyVal("partyImposter"),kok:partyVal("partyKok"),alias:partyVal("partyAlias"),guess:partyVal("partyGuess"),music:partyVal("partyMusic")};localStorage.setItem("spillPartySettings",JSON.stringify(partySettings));if(onlineRoomCode&&mpIsHost())mpRef().child("settings/partySettings").set(partySettings);renderPartySummary()}
+function partyVal(id){return Math.max(0,Math.min(20,Number($(id)?.value)||0))}
+function renderPartyMode(){let locked=!!(onlineRoomCode&&!mpIsHost());$("partyToggle")?.toggleAttribute("disabled",locked);document.querySelectorAll("#partySettings input").forEach(e=>e.disabled=locked);document.body.classList.toggle("party-on",partyEnabled);$("partyToggle")?.classList.toggle("active",partyEnabled);$("partyToggle")?.setAttribute("aria-pressed",String(partyEnabled));$("partySettings")?.classList.toggle("hidden",!partyEnabled);if($("partyImposter")){Object.entries({partyImposter:"imposter",partyKok:"kok",partyAlias:"alias",partyGuess:"guess",partyMusic:"music"}).forEach(([id,k])=>$(id).value=partySettings[k]??0)}renderPartySummary()}
+function partyAward(name,game){if(!partyEnabled)return;let amount=Number(partySettings[game]||0);if(amount<=0)return;partySlurks[name]=(partySlurks[name]||0)+amount;localStorage.setItem("spillPartySlurks",JSON.stringify(partySlurks));renderPartySummary()}
+function renderPartySummary(){let e=$("partySummary");if(!e)return;let rows=Object.entries(partySlurks).sort((a,b)=>b[1]-a[1]);e.innerHTML="<b>🥃 Slurker til utdeling</b>"+(rows.length?rows.map(([n,v])=>`<div class="player-row"><span>${escapeHtml(n)}</span><strong class="party-slurks">${v} slurker</strong></div>`).join(""):'<p class="small">Ingen slurker delt ut ennå.</p>')}
+function resetPartySlurks(){if(confirm("Nullstille slurkoversikten?")){partySlurks={};localStorage.removeItem("spillPartySlurks");renderPartySummary()}}
+
+/* SPOTIFY PREMIUM – PKCE for browser apps */
+const SPOTIFY_REDIRECT=location.origin+location.pathname,SPOTIFY_SCOPES="streaming user-read-email user-read-private user-modify-playback-state user-read-playback-state";
+let spotifyToken=null,spotifyPlayer=null,spotifyDeviceId=null,spotifyExpiry=0,musicPlayers=(()=>{try{return JSON.parse(localStorage.getItem('spillMusicPlayers')||'[]')}catch(e){return []}})(),musicTracks=[],musicOrder=[],musicRound=0,musicPlayerIndex=0,musicAnswers=[],musicType="mix",musicQuestionForRound="title",musicCurrent=null,musicSnippetTimer=null;
+function spotifyClient(){return localStorage.getItem("spillSpotifyClientId")||""}
+function saveSpotifyClientId(){let v=$("spotifyClientId").value.trim();if(!v)return alert("Lim inn Spotify Client ID først.");localStorage.setItem("spillSpotifyClientId",v);alert("Client ID lagret på denne enheten.")}
+function base64url(buf){return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"")}
+function randomVerifier(){let a=new Uint8Array(64);crypto.getRandomValues(a);return Array.from(a).map(x=>"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"[x%66]).join("")}
+async function spotifyConnect(){let client=spotifyClient()||$("spotifyClientId").value.trim();if(!client)return alert("Legg inn Spotify Client ID og lagre først.");localStorage.setItem("spillSpotifyClientId",client);let verifier=randomVerifier(),challenge=base64url(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))),state=randomVerifier().slice(0,32);sessionStorage.setItem("spotifyVerifier",verifier);sessionStorage.setItem("spotifyState",state);let u=new URL("https://accounts.spotify.com/authorize");u.searchParams.set("client_id",client);u.searchParams.set("response_type","code");u.searchParams.set("redirect_uri",SPOTIFY_REDIRECT);u.searchParams.set("scope",SPOTIFY_SCOPES);u.searchParams.set("code_challenge_method","S256");u.searchParams.set("code_challenge",challenge);u.searchParams.set("state",state);location.href=u.toString()}
+async function spotifyHandleCallback(){let q=new URLSearchParams(location.search),code=q.get("code"),state=q.get("state");if(q.get("error")){history.replaceState({},document.title,location.pathname);return}if(!code)return;try{if(!state||state!==sessionStorage.getItem("spotifyState"))throw Error("Sikkerhetskontrollen feilet.");let body=new URLSearchParams({client_id:spotifyClient(),grant_type:"authorization_code",code,redirect_uri:SPOTIFY_REDIRECT,code_verifier:sessionStorage.getItem("spotifyVerifier")||""});let r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body}),d=await r.json();if(!r.ok)throw Error(d.error_description||d.error||"Spotify-token feilet");spotifyToken=d.access_token;spotifyExpiry=Date.now()+d.expires_in*1000;sessionStorage.setItem("spotifyAccessToken",spotifyToken);sessionStorage.setItem("spotifyTokenExpiry",String(spotifyExpiry));history.replaceState({},document.title,location.pathname);sessionStorage.removeItem("spotifyVerifier");sessionStorage.removeItem("spotifyState");$("spotifyStatus").textContent="Spotify koblet til ✓ Starter spilleren …";loadSpotifyPlayer()}catch(e){history.replaceState({},document.title,location.pathname);let s=$("spotifyStatus");if(s)s.textContent="Spotify-feil: "+e.message}}
+async function spotifyGetToken(){if(spotifyToken&&Date.now()<spotifyExpiry-60000)return spotifyToken;let t=sessionStorage.getItem("spotifyAccessToken"),e=Number(sessionStorage.getItem("spotifyTokenExpiry")||0);if(t&&Date.now()<e-60000){spotifyToken=t;spotifyExpiry=e;return t}throw Error("Spotify-økten er utløpt. Koble til på nytt.")}
+function loadSpotifyPlayer(){if(spotifyPlayer)return;if(!window.Spotify){window.onSpotifyWebPlaybackSDKReady=()=>loadSpotifyPlayer();if(!document.querySelector('script[src="https://sdk.scdn.co/spotify-player.js"]')){let s=document.createElement("script");s.src="https://sdk.scdn.co/spotify-player.js";s.async=true;document.head.appendChild(s)}return}spotifyPlayer=new Spotify.Player({name:"SPILLKVELD – Musikkquiz",getOAuthToken:cb=>spotifyGetToken().then(cb).catch(e=>{$("spotifyStatus").textContent=e.message}),volume:.8});spotifyPlayer.addListener("ready",({device_id})=>{spotifyDeviceId=device_id;let s=$("spotifyStatus");if(s)s.textContent="Spotify Premium tilkoblet ✓ Klar til musikkquiz."});spotifyPlayer.addListener("not_ready",()=>{$("spotifyStatus").textContent="Spotify-spilleren er frakoblet."});spotifyPlayer.addListener("initialization_error",e=>$("spotifyStatus").textContent="Spotify kunne ikke starte: "+e.message);spotifyPlayer.addListener("authentication_error",e=>$("spotifyStatus").textContent="Spotify-innlogging feilet: "+e.message);spotifyPlayer.connect()}
+function spotifyRestore(){let t=sessionStorage.getItem("spotifyAccessToken"),e=Number(sessionStorage.getItem("spotifyTokenExpiry")||0);if(t&&Date.now()<e-60000){spotifyToken=t;spotifyExpiry=e;loadSpotifyPlayer()}}
+function parseTrackLine(line){let p=line.split("|").map(x=>x.trim());if(p.length<4)return null;let uri=p[0].replace("https://open.spotify.com/track/","spotify:track:").split("?")[0];if(!/^spotify:track:[A-Za-z0-9]+$/.test(uri))return null;return {uri,artist:p[1],title:p[2],year:Number(p[3])||p[3]}}
+function saveMusicTracks(){let lines=$("musicTrackInput").value.split(/\n/).map(x=>x.trim()).filter(Boolean),a=lines.map(parseTrackLine);if(!lines.length)return alert("Legg inn minst én låt.");if(a.some(x=>!x))return alert("Feil format. Bruk: Spotify-lenke | Artist | Tittel | År");musicTracks=a;localStorage.setItem("spillMusicTracks",JSON.stringify(a));renderMusicTrackList();alert(a.length+" låter lagret.")}
+function renderMusicTrackList(){let e=$("musicTrackList");if(e)e.innerHTML=musicTracks.map(t=>`<div class="music-track-row">${escapeHtml(t.artist)} – ${escapeHtml(t.title)} (${escapeHtml(t.year)})</div>`).join("")||'<p class="small">Ingen låter lagt inn ennå.</p>'}
+function renderMusicSetup(){if(!$("spotifyClientId").value)$("spotifyClientId").value=spotifyClient();musicTracks=(()=>{try{return JSON.parse(localStorage.getItem("spillMusicTracks")||"[]")}catch(e){return []}})();$("musicTrackInput").value=musicTracks.map(t=>`${t.uri} | ${t.artist} | ${t.title} | ${t.year}`).join("\n");renderMusicTrackList();$("musicPlayers").innerHTML=musicPlayers.map((n,i)=>`<div class="player-row">${escapeHtml(n)}<button class="secondary" style="width:auto;margin:0" onclick="removeMusicPlayer(${i})">Fjern</button></div>`).join("");if(sessionStorage.getItem("spotifyAccessToken"))$("spotifyStatus").textContent="Spotify-økt funnet. Klar til å koble spilleren."}
+function addMusicPlayer(){let n=$("musicNewPlayer").value.trim();if(!n)return;if(musicPlayers.some(x=>x.toLowerCase()===n.toLowerCase()))return alert("Spilleren finnes allerede.");musicPlayers.push(n);localStorage.setItem("spillMusicPlayers",JSON.stringify(musicPlayers));$("musicNewPlayer").value="";renderMusicSetup()}
+function removeMusicPlayer(i){musicPlayers.splice(i,1);localStorage.setItem("spillMusicPlayers",JSON.stringify(musicPlayers));renderMusicSetup()}
+function startMusicQuiz(){musicTracks=(()=>{try{return JSON.parse(localStorage.getItem("spillMusicTracks")||"[]")}catch(e){return []}})();if(musicPlayers.length<2)return alert("Legg inn minst 2 spillere.");if(musicTracks.length<2)return alert("Legg inn minst 2 låter.");if(!spotifyToken&&!sessionStorage.getItem("spotifyAccessToken"))return alert("Koble til Spotify Premium først.");spotifyRestore();musicOrder=shuffle(musicTracks);musicRound=0;musicType=$("musicQuestionType").value;nextMusicQuestion()}
+function nextMusicQuestion(){if(musicSnippetTimer){clearTimeout(musicSnippetTimer);musicSnippetTimer=null}if(musicRound>=musicOrder.length){alert("Musikkquizen er ferdig!");goHome();return}musicCurrent=musicOrder[musicRound++];musicAnswers=[];musicPlayerIndex=0;musicQuestionForRound=musicType==="mix"?["title","artist","year"][randomInt(3)]:musicType;showGame("musicPlay");renderMusicTurn()}
+function renderMusicTurn(){let type=musicQuestionForRound;$("musicProgress").textContent=`Låt ${musicRound} av ${musicOrder.length} · ${musicPlayers[musicPlayerIndex]} svarer`;$("musicAnswerLabel").textContent=type==="title"?"Hvilken sang er dette?":type==="artist"?"Hvilken artist er dette?":"Hvilket år ble sangen gitt ut?";$("musicAnswerInput").value="";$("musicAnswerInput").dataset.type=type;$("musicPlayerStatus").textContent="Trykk på spill når alle er klare."}
+async function playMusicSnippet(){try{let token=await spotifyGetToken();if(!spotifyDeviceId||!spotifyPlayer){loadSpotifyPlayer();return alert("Spotify-spilleren starter. Vent litt og prøv igjen.")}await spotifyPlayer.activateElement();await fetch("https://api.spotify.com/v1/me/player",{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({device_ids:[spotifyDeviceId],play:false})});let r=await fetch("https://api.spotify.com/v1/me/player/play?device_id="+encodeURIComponent(spotifyDeviceId),{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({uris:[musicCurrent.uri],position_ms:0})});if(!r.ok)throw Error("Spotify kunne ikke starte. Sjekk Premium og at spilleren er klar.");$("musicPlayerStatus").textContent="🎶 Spiller 12 sekunder …";if(musicSnippetTimer)clearTimeout(musicSnippetTimer);musicSnippetTimer=setTimeout(async()=>{try{await fetch("https://api.spotify.com/v1/me/player/pause?device_id="+encodeURIComponent(spotifyDeviceId),{method:"PUT",headers:{Authorization:"Bearer "+await spotifyGetToken()}});$("musicPlayerStatus").textContent="Snutten er ferdig! Skriv svaret."}catch(e){$("musicPlayerStatus").textContent="Snutten er ferdig. Stopp musikken manuelt."}},12000)}catch(e){$("musicPlayerStatus").textContent=e.message;alert(e.message)}}
+function replayMusicSnippet(){playMusicSnippet()}
+function normMusic(s){return String(s||"").toLocaleLowerCase("nb-NO").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]/gu,"")}
+function submitMusicAnswer(){let v=$("musicAnswerInput").value.trim();if(!v)return alert("Skriv inn et svar først.");let type=$("musicAnswerInput").dataset.type,target=type==="title"?musicCurrent.title:type==="artist"?musicCurrent.artist:String(musicCurrent.year),ok=type==="year"?Math.abs(Number(v)-Number(target))<=1:normMusic(v)===normMusic(target);musicAnswers.push({name:musicPlayers[musicPlayerIndex],answer:v,correct:ok,points:ok?2:0});if(ok){addScore(musicPlayers[musicPlayerIndex],2);partyAward(musicPlayers[musicPlayerIndex],"music")}musicPlayerIndex++;if(musicPlayerIndex<musicPlayers.length)renderMusicTurn();else showMusicResult()}
+function showMusicResult(){$("musicResultText").innerHTML=`<div class="notice"><b>${escapeHtml(musicCurrent.title)}</b><br>${escapeHtml(musicCurrent.artist)} · ${escapeHtml(musicCurrent.year)}</div>`+musicAnswers.map(a=>`<div class="player-row"><span>${escapeHtml(a.name)}<br><span class="small">${escapeHtml(a.answer)}</span></span><b class="${a.correct?'score':''}">${a.correct?'+2 poeng':'0 poeng'}</b></div>`).join("")+`<p class="small">Riktig svar gir 2 poeng. År godtas med ett års slingringsmonn.</p>`;showGame("musicResult")}
+
+renderScores();
+renderPartyMode();
+</script>
+
+<style>
+body.mp-connected #home>.game-card{display:none}body.mp-connected #home>.panel:not(#multiPanel):not(#partyPanel){display:none}#multiPanel{margin-top:14px}#multiPanel .mp-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}#multiPanel .mp-actions button{margin:0}#multiPanel .mp-choice{background:#383838;border:1px solid #555;text-align:left;margin:6px 0}#multiPanel .mp-muted{font-size:13px;color:#bbb}#multiPanel .mp-private{border:1px solid #8d3039;background:#302124;padding:14px;border-radius:12px;margin:12px 0}#multiPanel .mp-status{padding:10px;background:#333;border-radius:10px;margin:10px 0}#multiPanel .mp-viewbar{display:none;align-items:center;gap:12px;margin-bottom:16px}#multiPanel .mp-viewbar button{width:auto;margin:0;padding:10px 14px}#multiPanel .mp-viewbar span{font-size:12px;letter-spacing:1.5px;color:#aaa;font-weight:800}body.mp-playing #multiPanel{position:fixed;inset:0;z-index:50;overflow-y:auto;max-width:none;width:100%;height:100dvh;margin:0;padding:16px 16px calc(28px + env(safe-area-inset-bottom));border:0;border-radius:0;background:#151515}body.mp-playing #multiPanel .mp-viewbar{display:flex}body.mp-playing #multiPanel #mpLobbyTitle{display:none}body.mp-playing #multiPanel #mpHostControls{display:none!important}body.mp-playing #multiPanel #mpPlayerArea{max-width:560px;margin:0 auto}body.mp-playing #multiPanel #mpScores{max-width:560px;margin:20px auto 0}body.mp-playing #multiPanel>.mp-viewbar{max-width:560px;margin:0 auto 16px}#mpProgress{font-weight:800;text-align:center;border:1px solid #594047;background:#302124;padding:12px;border-radius:12px;margin:12px 0}#mpProgress .mp-checks{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}#mpProgress .mp-check{font-size:12px;padding:5px 8px;border-radius:20px;background:#444;color:#ddd}#mpProgress .mp-check.done{background:#174b32;color:#c8ffdf}
+</style>
+<script>
+/* Multiplayer engine: Firebase Realtime Database is the source of truth. */
+let mpGame=null, mpMyPrivate=null, mpMySubmission=null, mpPlayers={}, mpSubmissions={}, mpScoreData={}, mpBusy=false, mpAliasInterval=null, mpLobbyView=false, mpAutoRevealTimer=null, mpAutoRevealKey="";
+const mpRef=()=>onlineRoomRef;
+const mpEscape=s=>escapeHtml(String(s??''));
+function mpSetStatus(t){const e=$('mpStatus');if(e)e.textContent=t;}
+function mpIsHost(){return !!(onlineUser&&onlineRoomCode&&onlineIsHost);}
+function mpShowPanel(){if(onlineRoomCode){$('multiPanel').classList.remove('hidden');$('mpHostControls').classList.toggle('hidden',!mpIsHost()||!!mpGame&&!mpLobbyView);}}
+function mpShowLobby(){mpLobbyView=true;document.body.classList.remove('mp-playing');mpRender();}
+function mpEnterGameView(){mpLobbyView=false;document.body.classList.add('mp-playing');}
+function mpScoreHtml(scores){let a=Object.entries(scores||{}).sort((x,y)=>y[1]-x[1]);return '<h3>🏆 Felles poengtavle</h3>'+(a.length?a.map(([n,v])=>`<div class="player-row"><span>${mpEscape(n)}</span><b class="score">${v} poeng</b></div>`).join(''):'<p class="small">Ingen poeng ennå.</p>');}
+function mpSetScores(scores){return mpRef().child('game/scores').set(scores||{});}
+function mpNames(){return Object.entries(mpPlayers).filter(([u,p])=>p&&p.online!==false).map(([uid,p])=>({uid,name:p.name||'Spiller'}));}
+function mpResetSubmissions(){return mpRef().child('submissions').remove();}
+function mpSetPrivate(data){return mpRef().child('private/'+onlineUser.uid).set(data);}
+function mpSetState(data){return mpRef().child('game').set({...data,updatedAt:firebase.database.ServerValue.TIMESTAMP});}
+async function mpStart(kind){
+ if(!mpIsHost()||mpBusy)return;mpLobbyView=false;document.body.classList.add("mp-playing");const ps=mpNames();if(ps.length<(kind==='imposter'||kind==='kok'?3:2))return alert('For få spillere til dette spillet.');mpBusy=true;
+ try{await mpResetSubmissions();await mpRef().child('private').remove();let scores={...(await mpRef().child('scores').once('value')).val()||{}};ps.forEach(p=>{if(scores[p.name]==null)scores[p.name]=0;});await mpRef().child('scores').set(scores);
+ let base={game:kind,players:ps,phase:'play',scores,round:(mpGame?.round||0)+1,hostUid:onlineUser.uid};
+ if(kind==='imposter'){
+  let cat=$('mpCategory')?.value||'Alle',pool=cat==='Alle'?words:words.filter(w=>w[0]===cat);if(!pool.length)pool=words;let w=pool[randomInt(pool.length)],count=Math.min(+$('imposterCount')?.value||1,ps.length-1),bad=shuffle(ps).slice(0,count).map(x=>x.uid);
+  await Promise.all(ps.map(p=>mpRef().child('private/'+p.uid).set({role:bad.includes(p.uid)?'imposter':'regular',word:w[1],category:w[0]})));await mpRef().child('private/'+onlineUser.uid).update({imposters:bad});
+  await mpSetState({...base,phase:'imposter_reveal',category:w[0],revealedCount:0});
+ } else if(kind==='kok'){
+  let level=$('mpKokDifficulty')?.value||'Vanskelig',pool=kokWords.filter(x=>x[2]===level);if(!pool.length)pool=kokWords;let w=pool[randomInt(pool.length)];
+  await mpSetState({...base,phase:'kok_write',question:w[0],difficulty:w[2]});await mpRef().child('private/'+onlineUser.uid).set({answer:w[1],isHostAnswer:true});
+ } else if(kind==='alias'){
+  let word=aliasWords[randomInt(aliasWords.length)],rule=aliasRules[randomInt(aliasRules.length)];await mpRef().child('private/'+ps[0].uid).set({aliasWord:word});await mpSetState({...base,phase:'alias',turnIndex:0,rule,explainer:ps[0].uid,seconds:60});
+ } else if(kind==='guess'){
+  let cat=$('mpGuessCategory')?.value||'Alle',pool=shuffle(guessQuestions.filter(q=>cat==='Alle'||q[0]===cat));let q=pool[0];await mpSetState({...base,phase:'guess_submit',question:q[1],unit:q[2],category:q[0],questionCount:pool.length,questionIndex:0});await mpRef().child('private/'+onlineUser.uid).set({target:q[3],pool});
+ } else if(kind==='music'){
+  let tracks=JSON.parse(localStorage.getItem('spillMusicTracks')||'[]');if(tracks.length<2)throw new Error('Legg inn minst to Spotify-låter i Musikkquiz på forsiden først.');if(!sessionStorage.getItem('spotifyAccessToken'))throw new Error('Verten må koble til Spotify Premium i Musikkquiz først.');let pool=shuffle(tracks);let qtype=$('musicQuestionType')?.value||'mix';if(qtype==='mix')qtype=['title','artist','year'][randomInt(3)];await mpRef().child('private/'+onlineUser.uid).set({musicPool:pool,musicIndex:0,musicTrack:pool[0]});await mpSetState({...base,phase:'music_guess',musicQuestionType:qtype,musicIndex:0,musicCount:pool.length});
+ }
+ mpSetStatus('Spillet er startet. Alle mobiler er synkronisert.');
+ }catch(e){alert('Kunne ikke starte spillet: '+e.message);}finally{mpBusy=false;}
+}
+function mpRender(){
+ if(!onlineRoomCode)return;mpShowPanel();document.body.classList.toggle('mp-playing',!!mpGame&&!mpLobbyView);$('mpScores').innerHTML=mpScoreHtml(mpScoreData);const area=$('mpPlayerArea');if(!mpGame){document.body.classList.remove('mp-playing');area.innerHTML='<p class="small">Verten har ikke startet et spill ennå. Vent her – spillet åpnes automatisk.</p>';return;}const phase=mpGame.phase,game=mpGame.game,host=mpIsHost();let html=`<div class="stat"><b>${({imposter:'🕵️ Imposter',kok:'🤥 Kokkelimonke',alias:'🗣️ Alias',guess:'📏 Gjett',music:'🎵 Musikkquiz'})[game]||'Spill'}</b><br><span class="small">${mpEscape(phase.replaceAll('_',' '))} · Runde ${mpGame.round||1}</span></div>`;
+ if(game==='imposter'){
+  if(phase==='imposter_reveal')html+=`<div class="mp-private"><h3>🔒 Din hemmelige rolle</h3><p>Trykk for å vise rollen. Ikke vis skjermen til andre.</p><button onclick="mpRevealRole()">Vis min rolle</button><div id="mpRoleText"></div></div><p class="mp-muted">Verten starter avstemningen når alle har sett rollen.</p>`;
+  if(phase==='imposter_vote')html+=`<h3>Hvem tror du er imposteren?</h3>`+mpGame.players.filter(p=>p.uid!==onlineUser.uid).map(p=>`<button class="mp-choice" onclick="mpSubmit({vote:'${p.uid}'})">${mpEscape(p.name)}</button>`).join('')+`<p class="mp-muted">Stemmen er privat.</p>`;
+  if(phase==='imposter_result')html+=`<h3>Resultat</h3><p>${mpEscape(mpGame.result||'Avstemningen er ferdig.')}</p>`;
+ }
+ if(game==='kok'){
+  if(phase==='kok_write')html+=`<h3>Finn på en falsk forklaring</h3><p class="big red">${mpEscape(mpGame.question)}</p><textarea id="mpAnswer" placeholder="Skriv din bløff …"></textarea><button onclick="mpSubmit({answer:document.getElementById('mpAnswer').value.trim()})">Send forklaring</button>`;
+  if(phase==='kok_vote')html+=`<h3>Hvilken forklaring er riktig?</h3>`+(mpGame.options||[]).map((o,i)=>`<button class="mp-choice" onclick="mpSubmit({vote:${i}})">${String.fromCharCode(65+i)}. ${mpEscape(o.text)}</button>`).join('');
+  if(phase==='kok_result')html+=`<h3>Fasit</h3><p><b>${mpEscape(mpGame.question)}</b>: ${mpEscape(mpGame.answer||'')}</p>`+(mpGame.result||[]).map(x=>`<div class="player-row">${mpEscape(x)}</div>`).join('');
+ }
+ if(game==='alias'){
+  let expl=mpGame.players.find(p=>p.uid===mpGame.explainer);html+=`<h3>Forklarer: ${mpEscape(expl?.name||'')}</h3><div class="mp-private">${mpGame.explainer===onlineUser.uid?'<button onclick="mpRevealAliasWord()">Vis mitt ord</button><div id="mpAliasWord" class="big red"></div>':'<p>🔒 Bare forklareren ser ordet på sin mobil.</p>'}</div><div class="notice">${mpEscape(mpGame.rule)}</div><div class="big">${mpGame.seconds??60}</div>`;
+  if(host)html+=`<div class="mp-actions"><button class="green" onclick="mpAliasCorrect()">Riktig! +1</button><button onclick="mpAliasNext()">Neste ord</button><button class="secondary" onclick="mpAliasStartTimer()">Start 60 sekunder</button></div><button class="secondary" onclick="mpAliasNextTurn()">Avslutt tur</button>`;
+  else html+=`<p class="mp-muted">Følg med på vertens skjerm og hjelp forklareren.</p>`;
+ }
+ if(game==='music'&&phase==='music_guess'){
+  let type=mpGame.musicQuestionType,done=!!(mpSubmissions[onlineUser.uid]&&typeof mpSubmissions[onlineUser.uid].musicAnswer==='string');
+  html+=`<h3>${type==='title'?'Hvilken sang er dette?':type==='artist'?'Hvilken artist synger?':'Hvilket år ble sangen gitt ut?'}</h3><div class="music-art"><div class="music-disc">🎧</div><b>LYTT NØYE!</b><p class="small">Verten spiller en 12 sekunders snutt.</p></div>`;
+  if(host)html+='<button onclick="mpPlayMusicSnippet()">▶ Spill 12 sekunders snutt</button>';
+  html+=done?'<div class="notice">Svaret ditt er låst. Venter på de andre …</div>':`<input id="mpMusicAnswer" placeholder="Skriv svaret ditt"><button onclick="mpSubmit({musicAnswer:document.getElementById('mpMusicAnswer').value.trim()})">Lås svaret</button>`;
+  html+=`<div class="mp-status">${Object.keys(mpSubmissions).length}/${(mpGame.players||[]).length} har svart</div>`;
+ }
+ if(game==='music'&&phase==='music_result')html+=`<h3>Fasit: ${mpEscape(mpGame.musicTitle)} – ${mpEscape(mpGame.musicArtist)} (${mpEscape(mpGame.musicYear)})</h3>`+(mpGame.result||[]).map(x=>`<div class="player-row">${mpEscape(x)}</div>`).join('');
+ if(phase==='game_over')html+='<h3>Spillet er ferdig!</h3><p>Alle spørsmålene er brukt.</p>';
+ if(game==='guess'){
+  if(phase==='guess_submit'){
+   const total=(mpGame.players||[]).length,done=(mpGame.players||[]).filter(p=>mpSubmissions[p.uid]&&typeof mpSubmissions[p.uid].guess==='number').length,own=mpSubmissions[onlineUser.uid]&&typeof mpSubmissions[onlineUser.uid].guess==='number';
+   html+=`<h3>${mpEscape(mpGame.question)}</h3><div class="stat">Svar i ${mpEscape(mpGame.unit)}</div><div id="mpProgress">${done}/${total} har svart${done===total?' · fasit vises om 3 sekunder':''}<div class="mp-checks">${(mpGame.players||[]).map(p=>`<span class="mp-check ${mpSubmissions[p.uid]&&typeof mpSubmissions[p.uid].guess==='number'?'done':''}">${mpSubmissions[p.uid]&&typeof mpSubmissions[p.uid].guess==='number'?'✓':'…'} ${mpEscape(p.name)}</span>`).join('')}</div></div>`;
+   html+=own?'<div class="notice">Svaret ditt er låst. Venter på resten av spillerne …</div>':`<input id="mpGuess" type="number" step="any" placeholder="Ditt estimat"><button onclick="mpSubmit({guess:Number(document.getElementById('mpGuess').value)})">Lås svaret</button>`;
+   html+='<p class="mp-muted">Svarene er private frem til fasiten vises.</p>';
+  }
+  if(phase==='guess_result')html+=`<h3>Fasit: ${mpEscape(mpGame.target)} ${mpEscape(mpGame.unit)}</h3>`+(mpGame.result||[]).map(x=>`<div class="player-row">${mpEscape(x)}</div>`).join('')+`<p class="small">${mpEscape(mpGame.question)}</p>`;
+ }
+ if(host){if(phase==='imposter_reveal')html+='<p class="mp-muted">Bruk «Neste steg / vis fasit» for å åpne avstemningen.</p>';if(phase==='kok_write')html+='<p class="mp-muted">Når alle har sendt forklaring, trykk «Neste steg».</p>';if(phase==='kok_vote')html+='<p class="mp-muted">Når alle har stemt, trykk «Neste steg / vis fasit».</p>';if(phase==='guess_submit')html+='<p class="mp-muted">Når alle har låst estimatet, trykk «Neste steg / vis fasit».</p>';if(phase==='guess_result'||phase==='music_result')html+='<p class="mp-muted">Trykk «Neste steg / vis fasit» for neste spørsmål.</p>';
+  if(phase==='music_guess')html+='<p class="mp-muted">Verten spiller snutten. Alle låser svaret sitt før fasiten vises.</p>'; }
+ area.innerHTML=html;
+}
+async function mpPlayMusicSnippet(){if(!mpIsHost())return;try{let snap=await mpRef().child('private/'+onlineUser.uid+'/musicTrack').once('value');musicCurrent=snap.val();if(!musicCurrent)return alert('Fant ikke låten i rommet.');await playMusicSnippet()}catch(e){alert('Spotify-feil: '+e.message)}}
+async function mpSubmit(data){if(!onlineRoomCode||!mpGame)return;try{await mpRef().child('submissions/'+onlineUser.uid).set({...data,uid:onlineUser.uid,name:mpPlayers[onlineUser.uid]?.name||'Spiller',submittedAt:firebase.database.ServerValue.TIMESTAMP});$('mpStatus').textContent='Svaret ditt er registrert ✓';mpRender();}catch(e){alert('Kunne ikke sende inn: '+e.message);}}
+async function mpRevealAliasWord(){let p=await mpRef().child('private/'+onlineUser.uid).once('value'),v=p.val();$('mpAliasWord').textContent=v?.aliasWord||'Fant ikke ordet.';}
+async function mpRevealRole(){let p=await mpRef().child('private/'+onlineUser.uid).once('value'),v=p.val();$('mpRoleText').innerHTML=v?`<div class="big red">${v.role==='imposter'?'🕵️ DU ER IMPOSTER!':'🔐 '+mpEscape(v.word)}</div><p>${v.role==='imposter'?'Hint: '+mpEscape(v.category):'Ikke avslør ordet direkte.'}</p>`:'Fant ikke rollen.';}
+function mpPartySync(before,after,game){if(!mpIsHost()||!partyEnabled)return;Object.keys(after||{}).forEach(n=>{if((after[n]||0)>(before[n]||0))partyAward(n,game)});}
+async function mpAdvance(){if(!mpIsHost()||!mpGame)return;try{
+ let subs=(await mpRef().child('submissions').once('value')).val()||{},ps=mpGame.players||[],scores={...mpScoreData},oldScores={...mpScoreData};
+ if(['imposter_vote','kok_write','kok_vote','guess_submit','music_guess'].includes(mpGame.phase)&&Object.keys(subs).length<ps.length)return alert(`Bare ${Object.keys(subs).length} av ${ps.length} spillere har sendt inn. Vent til alle er ferdige.`);
+ if(mpGame.phase==='imposter_reveal'){await mpResetSubmissions();await mpSetState({...mpGame,phase:'imposter_vote'});}
+ else if(mpGame.phase==='imposter_vote'){let votes=Object.values(subs),tally={};votes.forEach(v=>{if(v.vote)tally[v.vote]=(tally[v.vote]||0)+1});let target=Object.entries(tally).sort((a,b)=>b[1]-a[1])[0]?.[0],hostPrivate=(await mpRef().child('private/'+onlineUser.uid).once('value')).val()||{},bad=hostPrivate.imposters||[];let caught=!!target&&bad.includes(target);if(caught)ps.forEach(p=>{if(!bad.includes(p.uid))scores[p.name]=(scores[p.name]||0)+2});else bad.forEach(uid=>{let p=ps.find(x=>x.uid===uid);if(p)scores[p.name]=(scores[p.name]||0)+2});let names=ps.filter(p=>bad.includes(p.uid)).map(p=>p.name).join(', ');await mpRef().child('scores').set(scores);await mpSetState({...mpGame,phase:'imposter_result',scores,result:`${caught?'Imposteren ble avslørt!':'Imposteren slapp unna.'} Imposter(e): ${names}. ${caught?'De vanlige spillerne får 2 poeng hver.':'Imposter(e) får 2 poeng.'}`});}
+ else if(mpGame.phase==='kok_write'){let options=Object.entries(subs).map(([uid,v])=>({uid,name:v.name,text:v.answer})).filter(x=>x.text);let real=(await mpRef().child('private/'+onlineUser.uid).once('value')).val()?.answer;if(!real)return alert('Finner ikke fasiten.');options.push({uid:'real',name:'FASIT',text:real});options=shuffle(options);await mpResetSubmissions();await mpSetState({...mpGame,phase:'kok_vote',options});}
+ else if(mpGame.phase==='kok_vote'){let votes=Object.values(subs),opts=mpGame.options||[],rows=[],fooled={};votes.forEach(v=>{let opt=opts[v.vote];if(!opt)return;if(opt.uid==='real')scores[v.name]=(scores[v.name]||0)+2;else if(opt.uid!==v.uid){fooled[opt.name]=(fooled[opt.name]||0)+1;}});Object.entries(fooled).forEach(([n,c])=>scores[n]=(scores[n]||0)+c);opts.forEach((o,i)=>rows.push(`${String.fromCharCode(65+i)}. ${o.name}: ${o.text}`));await mpRef().child('scores').set(scores);await mpSetState({...mpGame,phase:'kok_result',answer:opts.find(o=>o.uid==='real')?.text,result:rows,scores});}
+ else if(mpGame.phase==='music_guess'){
+  let hp=(await mpRef().child('private/'+onlineUser.uid).once('value')).val()||{},track=hp.musicTrack;if(!track)return alert('Fant ikke musikkfasiten.');let type=mpGame.musicQuestionType,target=type==='title'?track.title:type==='artist'?track.artist:String(track.year),norm=s=>String(s||'').toLocaleLowerCase('nb-NO').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]/gu,'');let rows=[];
+  Object.entries(subs).forEach(([uid,v])=>{let ans=String(v.musicAnswer||'').trim(),ok=type==='year'?Math.abs(Number(ans)-Number(target))<=1:norm(ans)===norm(target);if(ok){scores[v.name]=(scores[v.name]||0)+2}rows.push(`${v.name}: ${ans||'—'} ${ok?'✓ +2 poeng':'✗ 0 poeng'}`)});
+  await mpRef().child('scores').set(scores);await mpSetState({...mpGame,phase:'music_result',musicTitle:track.title,musicArtist:track.artist,musicYear:track.year,result:rows,scores});
+ }
+ else if(mpGame.phase==='music_result'){
+  let hp=(await mpRef().child('private/'+onlineUser.uid).once('value')).val()||{},pool=hp.musicPool||[],idx=(mpGame.musicIndex||0)+1;if(idx>=pool.length){await mpSetState({...mpGame,phase:'game_over'});}else{let qtype=$('musicQuestionType')?.value||mpGame.musicQuestionType;if(qtype==='mix')qtype=['title','artist','year'][randomInt(3)];await mpRef().child('private/'+onlineUser.uid+'/musicTrack').set(pool[idx]);await mpResetSubmissions();await mpSetState({...mpGame,phase:'music_guess',musicIndex:idx,musicQuestionType:qtype,result:null});}
+ }
+ else if(mpGame.phase==='guess_result'){let hp=(await mpRef().child('private/'+onlineUser.uid).once('value')).val()||{},pool=hp.pool||[],idx=(mpGame.questionIndex||0)+1;if(idx>=pool.length){await mpSetState({...mpGame,phase:'game_over'});}else{let q=pool[idx];await mpResetSubmissions();await mpRef().child('private/'+onlineUser.uid).update({target:q[3]});await mpSetState({...mpGame,phase:'guess_submit',question:q[1],unit:q[2],category:q[0],questionIndex:idx,target:null,result:null});}}
+ else if(mpGame.phase==='guess_submit'){let target=(await mpRef().child('private/'+onlineUser.uid).once('value')).val()?.target;if(target==null)return alert('Finner ikke fasiten.');let answers=Object.entries(subs).filter(([u,v])=>typeof v.guess==='number').map(([uid,v])=>({...v,uid,diff:Math.abs(v.guess-target)})).sort((a,b)=>a.diff-b.diff);if(answers.length){let d=answers[0].diff;answers.filter(a=>a.diff===d).forEach(a=>scores[a.name]=(scores[a.name]||0)+2);let rem=answers.filter(a=>a.diff!==d);if(rem.length){let d2=rem[0].diff;rem.filter(a=>a.diff===d2).forEach(a=>scores[a.name]=(scores[a.name]||0)+1);}}let result=answers.map(a=>`${a.name}: ${a.guess} ${mpGame.unit} (avvik ${a.diff})`);await mpRef().child('scores').set(scores);await mpSetState({...mpGame,phase:'guess_result',target,scores,result});}
+ else alert('Ingen videre handling for denne fasen.');
+ mpPartySync(oldScores,scores,mpGame.game); }catch(e){alert('Kunne ikke gå videre: '+e.message);}}
+async function mpEndGame(){if(mpAutoRevealTimer){clearTimeout(mpAutoRevealTimer);mpAutoRevealTimer=null;}mpAutoRevealKey='';if(mpAliasInterval){clearInterval(mpAliasInterval);mpAliasInterval=null;}if(!mpIsHost())return;if(!confirm('Avslutte spillet og gå tilbake til lobbyen?'))return;await mpRef().child('game').remove();await mpRef().child('private').remove();await mpResetSubmissions();mpLobbyView=true;document.body.classList.remove('mp-playing');mpRender();}
+async function mpAliasCorrect(){if(!mpIsHost())return;let scores={...mpScoreData},p=mpGame.players.find(x=>x.uid===mpGame.explainer);if(p){scores[p.name]=(scores[p.name]||0)+1;partyAward(p.name,'alias')}await mpRef().child('scores').set(scores);await mpSetState({...mpGame,scores});await mpAliasNext();}
+async function mpAliasNext(){if(!mpIsHost())return;if(mpAliasInterval){clearInterval(mpAliasInterval);mpAliasInterval=null;}let word=aliasWords[randomInt(aliasWords.length)];await mpRef().child('private/'+mpGame.explainer).update({aliasWord:word});await mpSetState({...mpGame,rule:aliasRules[randomInt(aliasRules.length)],seconds:60});}
+function mpAliasStartTimer(){if(!mpIsHost())return;if(mpAliasInterval)clearInterval(mpAliasInterval);let seconds=60;mpRef().child('game/seconds').set(seconds);mpAliasInterval=setInterval(()=>{seconds--;mpRef().child('game/seconds').set(seconds);if(seconds<=0){clearInterval(mpAliasInterval);mpAliasInterval=null;}},1000);}
+async function mpAliasNextTurn(){if(!mpIsHost())return;if(mpAliasInterval){clearInterval(mpAliasInterval);mpAliasInterval=null;}let i=((mpGame.turnIndex||0)+1)%mpGame.players.length,p=mpGame.players[i],word=aliasWords[randomInt(aliasWords.length)];await mpRef().child('private/'+p.uid).update({aliasWord:word});await mpSetState({...mpGame,turnIndex:i,explainer:p.uid,rule:aliasRules[randomInt(aliasRules.length)],seconds:60});}
+function resetScores(){if(onlineRoomCode){if(!mpIsHost())return alert('Bare verten kan nullstille poeng.');if(confirm('Nullstille den felles poengtavlen?'))mpRef().child('scores').set({});return;}if(confirm('Vil dere nullstille alle poeng?')){localStorage.removeItem('spillScores');renderScores();}}
+function mpInit(){if(!onlineRoomCode||!onlineRoomRef)return;mpShowPanel();if(mpIsHost()){onlineRoomRef.child('settings/partyEnabled').once('value').then(s=>{if(!s.exists())onlineRoomRef.child('settings/partyEnabled').set(!!partyEnabled)});onlineRoomRef.child('settings/partySettings').once('value').then(s=>{if(!s.exists())onlineRoomRef.child('settings/partySettings').set(partySettings)});}onlineRoomRef.child('settings/partyEnabled').on('value',s=>{if(!mpIsHost()){partyEnabled=!!s.val();localStorage.setItem('spillPartyEnabled',String(partyEnabled));renderPartyMode();}});onlineRoomRef.child('settings/partySettings').on('value',s=>{if(!mpIsHost()&&s.exists()){partySettings=s.val();localStorage.setItem('spillPartySettings',JSON.stringify(partySettings));renderPartyMode();}});onlineRoomRef.child('players').on('value',s=>{mpPlayers=s.val()||{};mpRender();});onlineRoomRef.child('game').on('value',s=>{mpGame=s.val();mpRender();});onlineRoomRef.child('scores').on('value',s=>{mpScoreData=s.val()||{};mpRender();});onlineRoomRef.child('submissions').on('value',s=>{
+ mpSubmissions=s.val()||{};let ps=mpGame?.players||[],n=ps.filter(p=>!!mpSubmissions[p.uid]).length,total=ps.length;
+ if(mpGame&&mpIsHost())mpSetStatus(`${n} av ${total} spillere har sendt inn i denne fasen.`);
+ if(mpAutoRevealTimer){clearTimeout(mpAutoRevealTimer);mpAutoRevealTimer=null;}
+ const key=mpGame?`${mpGame.round}:${mpGame.phase}:${mpGame.questionIndex||0}`:'';
+ if(mpIsHost()&&mpGame?.game==='guess'&&mpGame.phase==='guess_submit'&&total>0&&ps.every(p=>mpSubmissions[p.uid]&&typeof mpSubmissions[p.uid].guess==='number')&&mpAutoRevealKey!==key){
+   mpAutoRevealKey=key;mpSetStatus('Alle har svart. Fasit vises om 3 sekunder …');mpAutoRevealTimer=setTimeout(()=>{mpAutoRevealTimer=null;if(mpIsHost()&&mpGame?.game==='guess'&&mpGame.phase==='guess_submit')mpAdvance();},3000);
+ }
+ mpRender();
+ });mpSetStatus(mpIsHost()?'Du styrer spillkvelden. Velg et spill.':'Tilkoblet. Venter på at verten velger spill.');}
+</script>
+
+<script>window.addEventListener("load",()=>{spotifyHandleCallback();if(!location.search)spotifyRestore()});</script>
+</body></html>
